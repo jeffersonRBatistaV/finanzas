@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -63,7 +62,11 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
                     if (m > 0) Fila("Fecha estimada", LocalDate.now().plusMonths(m.toLong()).format(MES_ANIO))
                 }
             }
-            Button(onClick = { dialogo = "tarjeta" }, modifier = Modifier.fillMaxWidth()) { Text("Registrar pago a la tarjeta") }
+            Text(
+                "El balance se actualiza solo con el aviso mensual del banco. Anotar un pago es opcional: sirve para ver el balance al día antes del próximo aviso.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            OutlinedButton(onClick = { dialogo = "tarjeta" }, modifier = Modifier.fillMaxWidth()) { Text("Anotar pago (opcional)") }
         }
 
         val a = resumen.ahorro
@@ -81,7 +84,20 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
                 if (a.mesesRestantes == 0) Fila("Estado", "¡Meta alcanzada!")
                 else Fila("Llegas a la meta en", it.format(MES_ANIO))
             }
-            OutlinedButton(onClick = { dialogo = "ahorro" }, modifier = Modifier.fillMaxWidth()) { Text("Anotar aporte") }
+            val config by vm.config.collectAsStateWithLifecycle()
+            val automatico = config["ahorro_automatico"] != "0"
+            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Aporte automático")
+                    Text(
+                        if (automatico) "Se registra solo el día ${config["dia_aporte_ahorro"] ?: "15"} de cada mes. Si un mes no aportas, bórralo."
+                        else "Desactivado: anota tus aportes a mano.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                androidx.compose.material3.Switch(checked = automatico, onCheckedChange = { vm.guardarConfig("ahorro_automatico", if (it) "1" else "0") })
+            }
+            OutlinedButton(onClick = { dialogo = "ahorro" }, modifier = Modifier.fillMaxWidth()) { Text("Anotar aporte extra") }
             aportes.take(6).forEach { Fila(fechaCorta(LocalDate.parse(it.fecha)), pesos(it.montoCentavos)) }
         }
     }

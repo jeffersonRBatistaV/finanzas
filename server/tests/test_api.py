@@ -64,11 +64,11 @@ def test_alta_idempotente(cliente):
 
 
 def test_cambiar_categoria_aprende_regla(cliente):
-    t = gasto(cliente, 30000, "Farmacia Carol")
+    t = gasto(cliente, 30000, "Lavanderia Rosa")
     assert t["categoria_id"] == "otros"
     r = cliente.patch(f"/transacciones/{t['id']}", json={"categoria_id": "compras"})
     assert r.json()["categoria_manual"] is True
-    t2 = gasto(cliente, 45000, "FARMACIA CAROL PIANTINI", fecha="2026-12-20")
+    t2 = gasto(cliente, 45000, "LAVANDERIA ROSA PIANTINI", fecha="2026-12-20")
     assert t2["categoria_id"] == "compras"
 
 

@@ -187,6 +187,17 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
         restoreState = true
     }
 
+    val borrado by vm.deshacer.collectAsStateWithLifecycle()
+    LaunchedEffect(borrado) {
+        val t = borrado ?: return@LaunchedEffect
+        val r = snack.showSnackbar(
+            "Borrado: ${t.comercio.ifBlank { "movimiento" }}",
+            actionLabel = "Deshacer",
+            duration = androidx.compose.material3.SnackbarDuration.Long,
+        )
+        if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) vm.restaurar(t)
+        vm.deshacerVisto()
+    }
     LaunchedEffect(mensaje) {
         mensaje?.let { snack.showSnackbar(it); vm.mensajeVisto() }
     }

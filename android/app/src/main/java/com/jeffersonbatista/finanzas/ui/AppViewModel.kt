@@ -164,7 +164,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun editarNota(t: Transaccion, nota: String) = viewModelScope.launch { repo.editar(t.copy(nota = nota)); cambioLocal() }
 
-    fun borrar(t: Transaccion) = viewModelScope.launch { repo.borrar(t); cambioLocal() }
+    private val _deshacer = MutableStateFlow<Transaccion?>(null)
+    /** Último movimiento borrado, para ofrecer "Deshacer". */
+    val deshacer: StateFlow<Transaccion?> = _deshacer.asStateFlow()
+    fun deshacerVisto() { _deshacer.value = null }
+
+    val borradas = repo.borradas.estado(emptyList())
+
+    fun borrar(t: Transaccion) = viewModelScope.launch { repo.borrar(t); _deshacer.value = t; cambioLocal() }
+
+    fun restaurar(t: Transaccion) = viewModelScope.launch {
+        repo.restaurar(t)
+        _mensaje.value = "Movimiento recuperado"
+        cambioLocal()
+    }
 
     fun guardarCategoria(c: Categoria) = viewModelScope.launch { repo.guardarCategoria(c); cambioLocal() }
 

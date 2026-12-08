@@ -110,6 +110,28 @@ CATEGORIAS_INICIALES: list[tuple[str, str, int | None, list[str]]] = [
     ("otros", "Otros", 1000, []),
 ]
 
+# Comercios frecuentes en RD que se añaden aunque la base ya exista (sin pisar reglas tuyas).
+REGLAS_EXTRA: dict[str, list[str]] = {
+    "combustible": ["PETRO", "GULF", "TOTALENERGIES", "V ENERGY"],
+    "comida": [
+        "RESTAURANTE", "CAFETERIA", "COMEDOR", "EMPANADA", "POLLO", "PICA POLLO", "HELADO", "HELADERIA",
+        "DOMINO", "WENDY", "TACO BELL", "POPEYES", "STARBUCKS", "PAPA JOHN", "SBARRO", "SUSHI", "GRILL",
+        "VENDI", "SNACK", "BURGER KING", "CHEF PEPPER", "JUAN VALDEZ", "DUNKIN", "PANADERIA",
+        "REPOSTERIA", "FRITURA", "CHIMI", "TUREY", "RAPPI", "HUGO",
+    ],
+    "transporte": ["INDRIVE", "DIDI", "PEAJE", "PASO RAPIDO", "PARQUEO", "PARKING", "METRO", "TELEFERICO"],
+    "compras": [
+        "PRICESMART", "LA SIRENA", "SUPERMERCADOS", "COLMADO", "FARMACIA", "FARMACIAS", "CCN", "IKEA",
+        "AMAZON", "TEMU", "SHEIN", "ALIEXPRESS", "FERRETERIA", "MERCA", "CARREFOUR",
+    ],
+    "digitales": [
+        "OPENAI", "CHATGPT", "APPLE COM", "ICLOUD", "MICROSOFT", "GITHUB", "YOUTUBE", "DISNEY", "HBO",
+        "PRIME VIDEO", "CLAUDE", "CANVA", "ADOBE", "DROPBOX", "STEAM", "PLAYSTATION", "XBOX", "NOTION",
+        "CURSOR", "CLARO", "ALTICE",
+    ],
+    "vehiculo": ["SERVICENTRO", "LUBRI", "LUBRICENTRO", "GOMERA", "CAR WASH", "AUTOLAVADO", "AUTOZONE"],
+}
+
 CONFIG_INICIAL: dict[str, str] = {
     # Ingresos y apartados reales se ponen en el servidor con PUT /config (cifras personales fuera del repo).
     "ingreso_quincena_15": "0",          # lo que entra el día 15 (pesos)
@@ -120,6 +142,8 @@ CONFIG_INICIAL: dict[str, str] = {
     "meta_ahorro": "20000",
     "aporte_ahorro_mensual": "2750",
     "tasa_usd_dop": "62",                # para consumos en US$ sin monto en pesos
+    "ahorro_automatico": "1",            # registra solo el aporte mensual al ahorro
+    "dia_aporte_ahorro": "15",           # día del mes en que se registra
 }
 
 
@@ -155,6 +179,28 @@ def migrar(con: sqlite3.Connection) -> None:
             con.execute(f"PRAGMA user_version = {i}")
     if version == 0:
         sembrar(con)
+    completar_semilla(con)
+
+
+def completar_semilla(con: sqlite3.Connection) -> None:
+    """Añade reglas y claves de configuración nuevas. Idempotente y respeta lo que borraste:
+    un patrón que ya existe (aunque esté borrado) no se vuelve a crear."""
+    existentes = {f[0] for f in con.execute("SELECT patron FROM reglas").fetchall()}
+    claves = {f[0] for f in con.execute("SELECT id FROM config").fetchall()}
+    categorias = {f[0] for f in con.execute("SELECT id FROM categorias").fetchall()}
+    faltan = [(p, c) for c, ps in REGLAS_EXTRA.items() if c in categorias for p in ps if p not in existentes]
+    faltan_cfg = [(k, v) for k, v in CONFIG_INICIAL.items() if k not in claves]
+    if not faltan and not faltan_cfg:
+        return
+    t = ahora_ms()
+    with transaccion(con):
+        for patron, cid in faltan:
+            con.execute(
+                "INSERT INTO reglas (id, patron, categoria_id, actualizado) VALUES (?,?,?,?)",
+                (nuevo_id(), patron, cid, t),
+            )
+        for clave, valor in faltan_cfg:
+            con.execute("INSERT OR IGNORE INTO config (id, valor, actualizado) VALUES (?,?,?)", (clave, valor, t))
 
 
 def _sentencias(sql: str) -> list[str]:

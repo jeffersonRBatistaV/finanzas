@@ -86,6 +86,13 @@ def ejecutar() -> dict[str, int]:
         marcar(con, gid, resultado)
         clave = resultado.split(":")[0]
         conteo[clave] = conteo.get(clave, 0) + 1
+    from app.dominio.automatico import aporte_automatico, recategorizar_otros
+
+    hoy = datetime.now(s.zona).date()
+    if n := recategorizar_otros(con):
+        conteo["recategorizado"] = n
+    if aporte_automatico(con, hoy):
+        conteo["aporte_ahorro"] = 1
     con.close()
     return conteo
 

@@ -92,7 +92,6 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
     ) {
         val catId = t.categoriaId ?: CATEGORIA_POR_DEFECTO
         val cat = cats[catId] ?: return
-        if (catId == CATEGORIA_POR_DEFECTO && !t.categoriaManual) avisarSinCategoria(t)
         val tope = cat.topeCentavos ?: return
         val despues = Calculos.gastoPorCategoria(todas, q, tasa)[catId] ?: 0
         val antes = despues - Calculos.enPesosDop(t, tasa)
@@ -113,13 +112,6 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
             )
         }
     }
-
-    private fun avisarSinCategoria(t: Transaccion) = notificar(
-        Canales.SIN_CATEGORIA, t.id.hashCode() + 1,
-        "¿Qué categoría es ${t.comercio}?",
-        "${pesos(t.montoCentavos, t.moneda)}. Toca para elegirla; la app la recordará.",
-        destino = "movimientos",
-    )
 
     private fun notificar(
         canal: String,

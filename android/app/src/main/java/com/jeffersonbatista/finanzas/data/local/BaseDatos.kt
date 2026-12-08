@@ -60,6 +60,9 @@ interface TransaccionDao {
     @Query("SELECT * FROM transacciones WHERE borrado = 0")
     fun observarTodas(): Flow<List<Transaccion>>
 
+    @Query("SELECT * FROM transacciones WHERE borrado = 1 ORDER BY actualizado DESC LIMIT 50")
+    fun observarBorradas(): Flow<List<Transaccion>>
+
     @Query("SELECT * FROM transacciones WHERE borrado = 0")
     suspend fun todas(): List<Transaccion>
 

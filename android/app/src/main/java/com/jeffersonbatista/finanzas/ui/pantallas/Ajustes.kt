@@ -125,7 +125,7 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
                     Text(
                         when {
                             v == null -> "—"
-                            clave == "tasa_usd_dop" -> v
+                            clave == "tasa_usd_dop" || clave == "dia_aporte_ahorro" -> v
                             else -> aCentavos(v)?.let { pesos(it, compacto = true) } ?: v
                         },
                         color = MaterialTheme.colorScheme.primary,
@@ -143,6 +143,21 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
             Permiso("Alarmas exactas (recordatorios a la hora)", alarmasExactas(context)) {
                 if (Build.VERSION.SDK_INT >= 31) {
                     context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                }
+            }
+        }
+
+        Tarjeta("Papelera") {
+            val borradas by vm.borradas.collectAsStateWithLifecycle()
+            if (borradas.isEmpty()) {
+                Text("No has borrado ningún movimiento.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("Toca uno para recuperarlo.", style = MaterialTheme.typography.bodySmall)
+                borradas.take(15).forEach { t ->
+                    Row(Modifier.fillMaxWidth().clickable { vm.restaurar(t) }.padding(vertical = 6.dp)) {
+                        Text("${t.fecha.substring(5)} · ${t.comercio.ifBlank { t.tipo }}", Modifier.weight(1f), maxLines = 1)
+                        Text(pesos(t.montoCentavos, t.moneda), color = MaterialTheme.colorScheme.primary)
+                    }
                 }
             }
         }

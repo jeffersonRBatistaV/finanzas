@@ -126,6 +126,10 @@ class Repositorio(
 
     suspend fun borrar(t: Transaccion) = editar(t.copy(borrado = true))
 
+    suspend fun restaurar(t: Transaccion) = editar(t.copy(borrado = false))
+
+    val borradas: Flow<List<Transaccion>> = db.transacciones().observarBorradas()
+
     suspend fun guardarCategoria(c: Categoria) =
         db.categorias().guardar(listOf(c.copy(actualizado = ahora(), pendiente = true)))
 

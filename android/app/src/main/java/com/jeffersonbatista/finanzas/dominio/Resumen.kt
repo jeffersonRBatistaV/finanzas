@@ -29,6 +29,7 @@ data class Presupuesto(
             "meta_ahorro" to "Meta del fondo de emergencia",
             "aporte_ahorro_mensual" to "Aporte mensual al ahorro",
             "tasa_usd_dop" to "Tasa US$ → RD$",
+            "dia_aporte_ahorro" to "Día del aporte automático al ahorro",
         )
 
         fun desde(config: Map<String, String>): Presupuesto {
