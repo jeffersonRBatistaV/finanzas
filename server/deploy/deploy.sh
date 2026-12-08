@@ -12,8 +12,8 @@ scp -i "$LLAVE" "$ARCHIVO" "$DESTINO:/tmp/finanzas.tar.gz"
 ssh -i "$LLAVE" "$DESTINO" 'set -eu
   sudo tar -xzf /tmp/finanzas.tar.gz -C /opt/finanzas
   cd /opt/finanzas/server
-  sudo -u finanzas .venv/bin/pip install -q .
   sudo chown -R finanzas:finanzas /opt/finanzas/server
+  sudo -u finanzas .venv/bin/pip install -q --disable-pip-version-check .
   sudo chmod 600 .env
   sudo systemctl restart finanzas
   sleep 2
