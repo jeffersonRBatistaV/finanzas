@@ -74,7 +74,7 @@ object Analisis {
         val qs = generateSequence(hasta) { it.anterior() }.take(n).toList().reversed()
         return qs.map { q ->
             val ingreso = if (q.diaCobro == 15) p.ingreso15 else p.ingreso30
-            TotalQuincena(q, maxOf(totalDe(txs, q, p.tasaUsdDop), 0), ingreso)
+            TotalQuincena(q, maxOf(totalDe(txs, q, p.tasaUsdDop), 0), ingreso + Calculos.ingresosExtra(txs, q, p.tasaUsdDop))
         }
     }
 

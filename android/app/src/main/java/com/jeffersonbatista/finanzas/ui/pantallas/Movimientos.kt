@@ -56,6 +56,7 @@ import java.time.LocalDate
 private val NOMBRE_TIPO = mapOf(
     "gasto" to "Gasto",
     "reembolso" to "Reembolso",
+    "ingreso" to "Ingreso",
     "pago_tarjeta" to "Pago a la tarjeta",
     "consumo_credito" to "Consumo con tarjeta de crédito (no suma)",
 )
@@ -166,12 +167,12 @@ private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Un
                 color = if (sinCategoria) ColoresNivel.aviso else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        val signo = if (t.tipo == "reembolso") "+" else ""
+        val signo = if (t.tipo == "reembolso" || t.tipo == "ingreso") "+" else ""
         Text(
             signo + pesos(t.montoCentavos, t.moneda),
             style = MaterialTheme.typography.bodyLarge,
             color = when (t.tipo) {
-                "reembolso" -> ColoresNivel.ok
+                "reembolso", "ingreso" -> ColoresNivel.ok
                 "consumo_credito" -> MaterialTheme.colorScheme.onSurfaceVariant
                 else -> MaterialTheme.colorScheme.onSurface
             },

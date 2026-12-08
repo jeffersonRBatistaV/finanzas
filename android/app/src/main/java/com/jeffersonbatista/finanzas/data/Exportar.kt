@@ -7,7 +7,7 @@ import com.jeffersonbatista.finanzas.dominio.centavosEnPesos
 /** CSV de movimientos (UTF-8 con BOM para que Excel respete los acentos). */
 object Exportar {
     private val TIPOS = mapOf(
-        "gasto" to "Gasto", "reembolso" to "Reembolso",
+        "gasto" to "Gasto", "reembolso" to "Reembolso", "ingreso" to "Ingreso",
         "pago_tarjeta" to "Pago a la tarjeta", "consumo_credito" to "Consumo con crédito",
     )
 

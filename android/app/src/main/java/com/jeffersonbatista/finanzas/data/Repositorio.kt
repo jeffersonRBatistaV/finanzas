@@ -87,7 +87,7 @@ class Repositorio(
         id: String = UUID.randomUUID().toString(),
     ): Anotado {
         db.transacciones().porId(id)?.let { return Anotado(it, it.duplicadoDe != null) }
-        val categoria = categoriaId ?: if (tipo == "pago_tarjeta") null else categoriaPara(comercio)
+        val categoria = categoriaId ?: if (tipo == "pago_tarjeta" || tipo == "ingreso") null else categoriaPara(comercio)
         var duplicadoDe: String? = null
         if (tipo == "gasto") {
             val nuevo = Candidato(id, montoCentavos, moneda, fecha, comercio, "", fuente)

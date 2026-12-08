@@ -94,6 +94,30 @@ MIGRACIONES: list[str] = [
     """,
 ]
 
+
+def _ddl_transacciones_v2() -> str:
+    v1 = MIGRACIONES[0]
+    inicio = v1.index("CREATE TABLE transacciones (")
+    fin = v1.index(");", inicio) + 2
+    ddl = v1[inicio:fin].replace("CREATE TABLE transacciones (", "CREATE TABLE transacciones_v2 (")
+    return ddl.replace(
+        "CHECK (tipo IN ('gasto','reembolso','pago_tarjeta','consumo_credito'))",
+        "CHECK (tipo IN ('gasto','reembolso','pago_tarjeta','consumo_credito','ingreso'))",
+    )
+
+
+# v2: tipo 'ingreso' (dinero que entra fuera del salario: depósitos, transferencias recibidas)
+MIGRACIONES.append(
+    _ddl_transacciones_v2()
+    + """
+    INSERT INTO transacciones_v2 SELECT * FROM transacciones;
+    DROP TABLE transacciones;
+    ALTER TABLE transacciones_v2 RENAME TO transacciones;
+    CREATE INDEX ix_transacciones_fecha ON transacciones(fecha);
+    CREATE INDEX ix_transacciones_actualizado ON transacciones(actualizado);
+    """
+)
+
 # Categorías y reglas iniciales (sección 5 del plan). Topes en pesos por quincena.
 CATEGORIAS_INICIALES: list[tuple[str, str, int | None, list[str]]] = [
     ("combustible", "Combustible", 4750,
@@ -172,11 +196,16 @@ def transaccion(con: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
 
 def migrar(con: sqlite3.Connection) -> None:
     version = con.execute("PRAGMA user_version").fetchone()[0]
-    for i, sql in enumerate(MIGRACIONES[version:], start=version + 1):
-        with transaccion(con):
-            for sentencia in _sentencias(sql):
-                con.execute(sentencia)
-            con.execute(f"PRAGMA user_version = {i}")
+    # Reconstruir tablas exige desactivar las llaves foráneas (fuera de la transacción)
+    con.execute("PRAGMA foreign_keys = OFF")
+    try:
+        for i, sql in enumerate(MIGRACIONES[version:], start=version + 1):
+            with transaccion(con):
+                for sentencia in _sentencias(sql):
+                    con.execute(sentencia)
+                con.execute(f"PRAGMA user_version = {i}")
+    finally:
+        con.execute("PRAGMA foreign_keys = ON")
     if version == 0:
         sembrar(con)
     completar_semilla(con)

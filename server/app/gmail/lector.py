@@ -35,6 +35,10 @@ def procesar(con: sqlite3.Connection, correo: Correo) -> str:
                 return f"ignorado: {m.estatus}"
             r = registrar(con, alta_desde_movimiento(m, "popular", f"gmail:{correo.id}"))
             return "duplicado" if r.duplicado_de else "registrado"
+        if popular.es_aviso_ingreso(correo.remitente, correo.asunto):
+            registrar(con, alta_desde_movimiento(popular.parsear_ingreso(correo.asunto, correo.cuerpo), "popular",
+                                                 f"gmail:{correo.id}"))
+            return "ingreso"
         if paypal.es_recibo(correo.remitente, correo.asunto):
             m = paypal.parsear(correo.asunto, correo.cuerpo)
             r = registrar(con, alta_desde_movimiento(m, "paypal_correo", f"gmail:{correo.id}"))
@@ -70,18 +74,23 @@ def desde_efectivo(con: sqlite3.Connection, desde_config: str) -> str:
     return max(fecha.strftime("%Y/%m/%d"), desde_config)
 
 
-def ejecutar() -> dict[str, int]:
+def ejecutar(desde: str | None = None, releer_omitidos: bool = False) -> dict[str, int]:
+    """Lee correos nuevos. Con `releer_omitidos`, vuelve a mirar los que antes no se reconocieron
+    (útil cuando se añade un formato nuevo, como los depósitos)."""
     from app.gmail import cliente
 
     s = get_settings()
     con = conectar(s.db_path)
     migrar(con)
     srv = cliente.servicio(s.gmail_token)
-    consulta = consulta_gmail(desde_efectivo(con, s.gmail_desde))
+    consulta = consulta_gmail(desde or desde_efectivo(con, s.gmail_desde))
     conteo: dict[str, int] = {}
     for gid in reversed(cliente.listar_ids(srv, consulta)):  # del más viejo al más nuevo
         if ya_procesado(con, gid):
-            continue
+            previo = con.execute("SELECT resultado FROM correos_procesados WHERE gmail_id = ?", (gid,)).fetchone()[0]
+            if not (releer_omitidos and previo == "ignorado: no aplica"):
+                continue
+            con.execute("DELETE FROM correos_procesados WHERE gmail_id = ?", (gid,))
         resultado = procesar(con, cliente.leer(srv, gid))
         marcar(con, gid, resultado)
         clave = resultado.split(":")[0]

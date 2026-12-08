@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.ui.graphics.vector.ImageVector
 
 /** Ícono por categoría (las del plan); las nuevas usan uno genérico. */
@@ -27,6 +28,7 @@ fun iconoCategoria(id: String?): ImageVector = when (id) {
 fun iconoTipo(tipo: String, categoriaId: String?): ImageVector = when (tipo) {
     "pago_tarjeta", "consumo_credito" -> Icons.Filled.CreditCard
     "reembolso" -> Icons.Filled.Undo
+    "ingreso" -> Icons.Filled.Payments
     "ahorro" -> Icons.Filled.Savings
     else -> iconoCategoria(categoriaId)
 }

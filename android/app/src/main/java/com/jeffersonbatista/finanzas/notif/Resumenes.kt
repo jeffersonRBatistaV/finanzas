@@ -25,7 +25,7 @@ object Resumenes {
 
     /** Texto del cierre de una quincena (puro, para poder probarlo). */
     fun textoCierre(q: Quincena, txs: List<Transaccion>, cats: Map<String, String>, p: Presupuesto): Pair<String, String> {
-        val ingreso = if (q.diaCobro == 15) p.ingreso15 else p.ingreso30
+        val ingreso = (if (q.diaCobro == 15) p.ingreso15 else p.ingreso30) + Calculos.ingresosExtra(txs, q, p.tasaUsdDop)
         val apartado = if (q.diaCobro == 15) p.apartado15 else p.apartado30
         val gastado = maxOf(Analisis.totalDe(txs, q, p.tasaUsdDop), 0)
         val gastable = ingreso - apartado
@@ -57,7 +57,7 @@ object Resumenes {
             .mapValues { (_, l) -> l.sumOf { Calculos.enPesosDop(it, p.tasaUsdDop) } }
             .maxByOrNull { it.value }
         val q = Quincena.de(hoy)
-        val ingreso = if (q.diaCobro == 15) p.ingreso15 else p.ingreso30
+        val ingreso = (if (q.diaCobro == 15) p.ingreso15 else p.ingreso30) + Calculos.ingresosExtra(txs, q, p.tasaUsdDop)
         val apartado = if (q.diaCobro == 15) p.apartado15 else p.apartado30
         val ritmo = Analisis.ritmo(q, hoy, maxOf(Analisis.totalDe(txs, q, p.tasaUsdDop), 0), ingreso - apartado)
         val titulo = "Tu semana: ${pesos(total, compacto = true)} en ${semana.size} gasto(s)"

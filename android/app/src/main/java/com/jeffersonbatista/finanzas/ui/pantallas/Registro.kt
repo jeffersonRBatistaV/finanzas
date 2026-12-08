@@ -31,7 +31,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-private val TIPOS = listOf("gasto" to "Gasto", "reembolso" to "Reembolso", "pago_tarjeta" to "Tarjeta")
+private val TIPOS = listOf("gasto" to "Gasto", "ingreso" to "Ingreso", "reembolso" to "Reemb.", "pago_tarjeta" to "Tarjeta")
 
 /** Registro rápido de un gasto, un reembolso o un pago a la tarjeta. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,11 +69,18 @@ fun DialogoRegistro(
                 if (tipo != "pago_tarjeta") {
                     OutlinedTextField(
                         comercio, { comercio = it },
-                        label = { Text(if (tipo == "reembolso") "De quién (ej. Viamar)" else "Comercio") },
+                        label = { Text(when (tipo) { "reembolso" -> "De quién (ej. Viamar)"; "ingreso" -> "De dónde (ej. venta, trabajo extra)"; else -> "Comercio" }) },
                         singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
-                    Text("Categoría (opcional: se adivina por el comercio)", style = MaterialTheme.typography.labelMedium)
-                    SelectorCategoria(cats, categoria) { categoria = if (categoria == it) null else it }
+                    if (tipo != "ingreso") {
+                        Text("Categoría (opcional: se adivina por el comercio)", style = MaterialTheme.typography.labelMedium)
+                        SelectorCategoria(cats, categoria) { categoria = if (categoria == it) null else it }
+                    } else {
+                        Text(
+                            "Suma a tu disponible de esta quincena. Los depósitos y transferencias que avisa el banco llegan solos.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 OutlinedButton(onClick = { elegirFecha = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Fecha: ${fechaLarga(fecha)}")
@@ -83,7 +90,7 @@ fun DialogoRegistro(
         },
         confirmButton = {
             TextButton(enabled = valido, onClick = {
-                guardar(tipo, centavos!!, fecha, if (tipo == "pago_tarjeta") "Pago tarjeta de crédito" else comercio, categoria, nota)
+                guardar(tipo, centavos!!, fecha, if (tipo == "pago_tarjeta") "Pago tarjeta de crédito" else comercio, categoria.takeIf { tipo != "ingreso" }, nota)
                 cerrar()
             }) { Text("Guardar") }
         },

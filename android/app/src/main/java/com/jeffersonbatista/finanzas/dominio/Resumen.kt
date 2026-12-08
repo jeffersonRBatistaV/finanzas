@@ -84,6 +84,8 @@ data class ResumenPanel(
     val tarjeta: EstadoTarjeta,
     val ahorro: EstadoAhorro,
     val sinCategoria: Int,
+    /** Dinero que entró en la quincena fuera del salario (depósitos, transferencias, ventas). */
+    val ingresosExtra: Long = 0,
 )
 
 object Calculos {
@@ -100,6 +102,9 @@ object Calculos {
         txs.filter { cuenta(it) && q.contiene(LocalDate.parse(it.fecha)) }
             .groupBy { it.categoriaId ?: CATEGORIA_POR_DEFECTO }
             .mapValues { (_, l) -> l.sumOf { (if (it.tipo == "reembolso") -1 else 1) * enPesosDop(it, tasa) } }
+
+    fun ingresosExtra(txs: List<Transaccion>, q: Quincena, tasa: Double): Long =
+        txs.filter { !it.borrado && it.tipo == "ingreso" && q.contiene(LocalDate.parse(it.fecha)) }.sumOf { enPesosDop(it, tasa) }
 
     fun nivel(gastado: Long, tope: Long?): Pair<Double?, Nivel> {
         if (tope == null || tope <= 0) return null to Nivel.OK
@@ -157,9 +162,10 @@ object Calculos {
             cuenta(it) && it.tipo == "gasto" && it.categoriaId == CATEGORIA_POR_DEFECTO &&
                 !it.categoriaManual && quincena.contiene(LocalDate.parse(it.fecha))
         }
+        val extra = ingresosExtra(txs, quincena, p.tasaUsdDop)
         return ResumenPanel(
-            quincena, ingreso, apartado, gastado, ingreso - apartado - gastado, estados,
-            tarjeta(cortes, txs, p), ahorro(aportes, p, hoy), sinCategoria,
+            quincena, ingreso, apartado, gastado, ingreso + extra - apartado - gastado, estados,
+            tarjeta(cortes, txs, p), ahorro(aportes, p, hoy), sinCategoria, extra,
         )
     }
 }

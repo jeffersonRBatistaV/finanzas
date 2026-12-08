@@ -134,3 +134,22 @@ class ResumenesYSubidasTest {
         assertEquals("Tu semana: RD$300 en 1 gasto(s)", titulo)
     }
 }
+
+class IngresosExtraTest {
+    @Test fun ingresoExtraSumaAlDisponibleYNoAlGasto() {
+        val q = Quincena.de(LocalDate.parse("2026-12-07"))
+        val txs = listOf(
+            Transaccion(id = "1", tipo = "ingreso", montoCentavos = 1_100_000, fecha = "2026-11-30", comercio = "Depósito"),
+            Transaccion(id = "2", tipo = "gasto", montoCentavos = 100_000, fecha = "2026-12-01", comercio = "X", categoriaId = "otros"),
+            Transaccion(id = "3", tipo = "ingreso", montoCentavos = 500_000, fecha = "2026-11-20", comercio = "Fuera"),
+        )
+        val r = Calculos.resumen(
+            LocalDate.parse("2026-12-07"), listOf(Categoria("otros", "Otros")), txs, emptyList(), emptyList(),
+            Presupuesto(ingreso30 = 2_000_000, apartado30 = 0),
+        )
+        assertEquals(1_100_000L, r.ingresosExtra)
+        assertEquals(100_000L, r.gastado)
+        assertEquals(2_000_000L + 1_100_000 - 100_000, r.disponible)
+        assertEquals(1, q.diaCobro / 30)
+    }
+}

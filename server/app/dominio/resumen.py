@@ -180,6 +180,7 @@ class Resumen:
     ingreso_quincena: float
     apartado_quincena: float
     gastado_quincena: float
+    ingresos_extra: float
     disponible: float
     categorias: list[EstadoCategoria] = field(default_factory=list)
     tarjeta: EstadoTarjeta | None = None
@@ -198,6 +199,12 @@ def resumen(con: sqlite3.Connection, hoy: date) -> Resumen:
     gastado = round(sum(c.gastado for c in cats), 2)
     ingreso = float(conf[f"ingreso_quincena_{q.dia_cobro}"])
     apartado = float(conf[f"apartado_quincena_{q.dia_cobro}"])
+    extra_c = con.execute(
+        "SELECT COALESCE(SUM(monto_centavos), 0) FROM transacciones WHERE borrado = 0 AND tipo = 'ingreso' "
+        "AND moneda = 'DOP' AND fecha BETWEEN ? AND ?",
+        (q.inicio.isoformat(), q.fin.isoformat()),
+    ).fetchone()[0]
+    extra = round(extra_c / 100, 2)
     sin_categoria = con.execute(
         "SELECT COUNT(*) FROM transacciones WHERE borrado = 0 AND duplicado_de IS NULL "
         "AND tipo = 'gasto' AND categoria_id = 'otros' AND categoria_manual = 0 "
@@ -212,7 +219,8 @@ def resumen(con: sqlite3.Connection, hoy: date) -> Resumen:
         ingreso_quincena=ingreso,
         apartado_quincena=apartado,
         gastado_quincena=gastado,
-        disponible=round(ingreso - apartado - gastado, 2),
+        ingresos_extra=extra,
+        disponible=round(ingreso + extra - apartado - gastado, 2),
         categorias=cats,
         tarjeta=estado_tarjeta(con, conf),
         ahorro=estado_ahorro(con, conf, hoy),

@@ -60,7 +60,7 @@ class WidgetFinanzas : GlanceAppWidget() {
         val hoy = LocalDate.now()
         val p = app.repo.presupuestoActual()
         val r = Calculos.resumen(hoy, app.repo.todasLasCategorias(), app.repo.todasLasTransacciones(), emptyList(), emptyList(), p)
-        val ritmo = Analisis.ritmo(r.quincena, hoy, r.gastado, r.ingreso - r.apartado)
+        val ritmo = Analisis.ritmo(r.quincena, hoy, r.gastado, r.ingreso + r.ingresosExtra - r.apartado)
         val filas = r.categorias.filter { it.categoria.topeCentavos != null && it.gastadoCentavos > 0 }
             .sortedByDescending { it.porcentaje ?: 0.0 }
             .take(3)

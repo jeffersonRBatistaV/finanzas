@@ -96,7 +96,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     ) { cats, txs, p, q, r ->
         if (r == null) return@combine null
         val hoy = LocalDate.now()
-        val ritmo = Analisis.ritmo(q, hoy, r.gastado, r.ingreso - r.apartado)
+        val ritmo = Analisis.ritmo(q, hoy, r.gastado, r.ingreso + r.ingresosExtra - r.apartado)
         val diario = Analisis.porDia(txs, q, p.tasaUsdDop)
         var suma = 0L
         val acumulado = (0 until ritmo.diasTranscurridos).map { i -> suma += diario[q.inicio.plusDays(i.toLong())] ?: 0; suma }

@@ -37,7 +37,7 @@ def alta_desde_movimiento(m: Movimiento, fuente: str, id_externo: str) -> Alta:
     if m.monto_dop_centavos is not None:
         monto, moneda = m.monto_dop_centavos, "DOP"
     return Alta(
-        tipo="consumo_credito" if m.es_credito else "gasto",
+        tipo="ingreso" if m.es_ingreso else "consumo_credito" if m.es_credito else "gasto",
         monto_centavos=monto,
         moneda=moneda,
         fecha=m.fecha,
