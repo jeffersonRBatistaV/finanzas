@@ -1,0 +1,27 @@
+ Recibo de su pago a Hangzhou DeepSeek Ar... #### Cliente de Prueba, envió un pago correctamente.
+
+| Hola, Cliente de Prueba: |
+
+| Ha pagado $5.30 USD a Hangzhou DeepSeek Ar... |
+
+| *Id. de transacción* [0AB000000CD0000000](https://www.paypal.com/x) |
+
+| *Fecha de la transacción* 7 dic 2026 |
+
+| *Comercio* Hangzhou DeepSeek Ar... comercio@example.com |
+
+| Descripción | Precio unitario | Cant. | Importe |
+|---|---|---|---|
+| 5USD Topup 5USD Topup for DeepS... | $5.00 USD | 1 | $5.00 USD |
+
+| *Subtotal* | $5.00 USD |
+| Impuesto | $0.30 USD |
+| *Total* | $5.30 USD |
+| *Pago* | $5.30 USD |
+| El cargo aparecerá en el estado de cuenta de su tarjeta de crédito como "PAYPAL *DEEPSEERWEA" |
+
+| *Pagó a Hangzhou DeepSeek Ar... con* | |
+| Visa-0000 | $343.19 DOP |
+| Tasa de conversión de PayPal: 1 DOP = 0.0154 USD |
+| Convertido desde: | $343.19 DOP |
+| Convertido a: | $5.30 USD |

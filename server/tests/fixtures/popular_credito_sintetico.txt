@@ -1,0 +1,8 @@
+Ejemplo sintético (no es un correo real): consumo con tarjeta de crédito.
+
+Estimado (a) CLIENTE DE PRUEBA
+
+Gracias por utilizar su Tarjeta MC GNIAL CREDITO, terminada en 0000.
+
+Monto 	Moneda 	Fecha 	Comercio 	Estatus 	
+RD$1,250.00	 Peso dominicano	 05/12/2026 	ESTACION SHELL NACO 	Aprobada	

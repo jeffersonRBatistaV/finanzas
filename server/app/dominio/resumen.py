@@ -1,0 +1,221 @@
+"""Cálculos del panel: gasto por categoría, disponible, tarjeta, ahorro y próximos pagos."""
+
+from __future__ import annotations
+
+import calendar
+import math
+import sqlite3
+from dataclasses import asdict, dataclass, field
+from datetime import date, timedelta
+
+from app.db import leer_config
+from app.dominio.quincena import Quincena, quincena_de
+
+UMBRAL_AVISO = 0.8
+# El corte suele caer unos 20 días antes de la fecha límite: los pagos desde entonces
+# se restan del balance del corte.
+DIAS_CORTE_A_LIMITE = 20
+
+
+@dataclass
+class Pago:
+    dia: int | str  # número de día o 'ultimo'
+    concepto: str
+    monto: float | None = None
+
+
+PAGOS_FIJOS = [
+    Pago(4, "Pagar internet", 1500),
+    Pago(15, "Cobro: separar tarjeta y ahorro"),
+    Pago(16, "Confirmar ahorro"),
+    Pago(20, "Preparar pago de la tarjeta"),
+    Pago(24, "Fecha límite de la tarjeta"),
+    Pago(30, "Cobro: separar gastos y revisar"),
+    Pago("ultimo", "Revisión mensual de gastos"),
+]
+
+
+def _pesos(centavos: int) -> float:
+    return round(centavos / 100, 2)
+
+
+def _centavos_dop(monto: int, moneda: str, tasa: float) -> int:
+    return round(monto * tasa) if moneda == "USD" else monto
+
+
+@dataclass
+class EstadoCategoria:
+    id: str
+    nombre: str
+    gastado: float
+    tope: float | None
+    porcentaje: float | None
+    nivel: str  # 'ok', 'aviso' (>= 80 %) o 'excedido' (> 100 %)
+
+
+def nivel_de(gastado_c: int, tope_c: int | None) -> tuple[float | None, str]:
+    if not tope_c:
+        return None, "ok"
+    p = gastado_c / tope_c
+    if p > 1:
+        return round(p * 100, 1), "excedido"
+    if p >= UMBRAL_AVISO:
+        return round(p * 100, 1), "aviso"
+    return round(p * 100, 1), "ok"
+
+
+def gasto_por_categoria(con: sqlite3.Connection, q: Quincena, tasa: float) -> dict[str, int]:
+    filas = con.execute(
+        "SELECT categoria_id, tipo, monto_centavos, moneda FROM transacciones "
+        "WHERE borrado = 0 AND duplicado_de IS NULL AND tipo IN ('gasto','reembolso') "
+        "AND fecha BETWEEN ? AND ?",
+        (q.inicio.isoformat(), q.fin.isoformat()),
+    ).fetchall()
+    totales: dict[str, int] = {}
+    for f in filas:
+        c = _centavos_dop(f["monto_centavos"], f["moneda"], tasa)
+        signo = -1 if f["tipo"] == "reembolso" else 1
+        cid = f["categoria_id"] or "otros"
+        totales[cid] = totales.get(cid, 0) + signo * c
+    return totales
+
+
+def estado_categorias(con: sqlite3.Connection, q: Quincena) -> list[EstadoCategoria]:
+    tasa = float(leer_config(con)["tasa_usd_dop"])
+    totales = gasto_por_categoria(con, q, tasa)
+    salida = []
+    for c in con.execute(
+        "SELECT id, nombre, tope_centavos FROM categorias WHERE borrado = 0 ORDER BY orden, nombre"
+    ):
+        gastado = max(totales.get(c["id"], 0), 0)
+        porcentaje, nivel = nivel_de(gastado, c["tope_centavos"])
+        salida.append(EstadoCategoria(
+            c["id"], c["nombre"], _pesos(gastado),
+            _pesos(c["tope_centavos"]) if c["tope_centavos"] is not None else None,
+            porcentaje, nivel,
+        ))
+    return salida
+
+
+@dataclass
+class EstadoTarjeta:
+    balance_corte: float | None
+    fecha_limite: str | None
+    pagado_desde_corte: float
+    balance_estimado: float | None
+    pago_mensual: float
+    meses_restantes: int | None
+
+
+def estado_tarjeta(con: sqlite3.Connection, conf: dict[str, str]) -> EstadoTarjeta:
+    pago_mensual = float(conf["pago_tarjeta_mensual"])
+    corte = con.execute(
+        "SELECT balance_centavos, fecha_limite FROM cortes_tarjeta WHERE borrado = 0 "
+        "ORDER BY fecha_limite DESC LIMIT 1"
+    ).fetchone()
+    if corte is None:
+        return EstadoTarjeta(None, None, 0, None, pago_mensual, None)
+    desde = date.fromisoformat(corte["fecha_limite"]) - timedelta(days=DIAS_CORTE_A_LIMITE)
+    pagado = con.execute(
+        "SELECT COALESCE(SUM(monto_centavos), 0) FROM transacciones "
+        "WHERE borrado = 0 AND tipo = 'pago_tarjeta' AND fecha >= ?",
+        (desde.isoformat(),),
+    ).fetchone()[0]
+    balance = max(corte["balance_centavos"] - pagado, 0)
+    meses = math.ceil(balance / 100 / pago_mensual) if pago_mensual > 0 else None
+    return EstadoTarjeta(
+        _pesos(corte["balance_centavos"]), corte["fecha_limite"], _pesos(pagado),
+        _pesos(balance), pago_mensual, meses,
+    )
+
+
+@dataclass
+class EstadoAhorro:
+    ahorrado: float
+    meta: float
+    aporte_mensual: float
+    porcentaje: float
+    meses_restantes: int | None
+    fecha_estimada: str | None
+
+
+def _sumar_meses(d: date, meses: int) -> date:
+    m = d.month - 1 + meses
+    anio, mes = d.year + m // 12, m % 12 + 1
+    return date(anio, mes, min(d.day, calendar.monthrange(anio, mes)[1]))
+
+
+def estado_ahorro(con: sqlite3.Connection, conf: dict[str, str], hoy: date) -> EstadoAhorro:
+    meta = float(conf["meta_ahorro"])
+    aporte = float(conf["aporte_ahorro_mensual"])
+    ahorrado = con.execute(
+        "SELECT COALESCE(SUM(monto_centavos), 0) FROM aportes_ahorro WHERE borrado = 0"
+    ).fetchone()[0] / 100
+    falta = max(meta - ahorrado, 0)
+    meses = math.ceil(falta / aporte) if aporte > 0 else None
+    fecha = _sumar_meses(hoy, meses).isoformat() if meses is not None else None
+    porcentaje = round(min(ahorrado / meta, 1) * 100, 1) if meta > 0 else 100.0
+    return EstadoAhorro(round(ahorrado, 2), meta, aporte, porcentaje, meses, fecha)
+
+
+def proximos_pagos(hoy: date, cantidad: int = 4) -> list[dict]:
+    salida: list[dict] = []
+    d = hoy
+    while len(salida) < cantidad and (d - hoy).days < 62:
+        ultimo = calendar.monthrange(d.year, d.month)[1]
+        for p in PAGOS_FIJOS:
+            dia = ultimo if p.dia == "ultimo" else min(int(p.dia), ultimo)
+            if dia == d.day:
+                salida.append({"fecha": d.isoformat(), "concepto": p.concepto, "monto": p.monto})
+        d += timedelta(days=1)
+    return salida[:cantidad]
+
+
+@dataclass
+class Resumen:
+    hoy: str
+    quincena_inicio: str
+    quincena_fin: str
+    proximo_cobro: str
+    ingreso_quincena: float
+    apartado_quincena: float
+    gastado_quincena: float
+    disponible: float
+    categorias: list[EstadoCategoria] = field(default_factory=list)
+    tarjeta: EstadoTarjeta | None = None
+    ahorro: EstadoAhorro | None = None
+    proximos_pagos: list[dict] = field(default_factory=list)
+    sin_categoria: int = 0
+
+    def a_dict(self) -> dict:
+        return asdict(self)
+
+
+def resumen(con: sqlite3.Connection, hoy: date) -> Resumen:
+    conf = leer_config(con)
+    q = quincena_de(hoy)
+    cats = estado_categorias(con, q)
+    gastado = round(sum(c.gastado for c in cats), 2)
+    ingreso = float(conf[f"ingreso_quincena_{q.dia_cobro}"])
+    apartado = float(conf[f"apartado_quincena_{q.dia_cobro}"])
+    sin_categoria = con.execute(
+        "SELECT COUNT(*) FROM transacciones WHERE borrado = 0 AND duplicado_de IS NULL "
+        "AND tipo = 'gasto' AND categoria_id = 'otros' AND categoria_manual = 0 "
+        "AND fecha BETWEEN ? AND ?",
+        (q.inicio.isoformat(), q.fin.isoformat()),
+    ).fetchone()[0]
+    return Resumen(
+        hoy=hoy.isoformat(),
+        quincena_inicio=q.inicio.isoformat(),
+        quincena_fin=q.fin.isoformat(),
+        proximo_cobro=(q.fin + timedelta(days=1)).isoformat(),
+        ingreso_quincena=ingreso,
+        apartado_quincena=apartado,
+        gastado_quincena=gastado,
+        disponible=round(ingreso - apartado - gastado, 2),
+        categorias=cats,
+        tarjeta=estado_tarjeta(con, conf),
+        ahorro=estado_ahorro(con, conf, hoy),
+        proximos_pagos=proximos_pagos(hoy),
+        sin_categoria=sin_categoria,
+    )

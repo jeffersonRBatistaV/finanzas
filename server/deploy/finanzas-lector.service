@@ -1,0 +1,18 @@
+[Unit]
+Description=Finanzas: lectura de Gmail
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=finanzas
+Group=finanzas
+WorkingDirectory=/opt/finanzas/server
+EnvironmentFile=/opt/finanzas/server/.env
+ExecStart=/opt/finanzas/server/.venv/bin/python -m app.gmail.lector
+MemoryMax=150M
+CPUWeight=20
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/finanzas/server/data /opt/finanzas/server/secrets

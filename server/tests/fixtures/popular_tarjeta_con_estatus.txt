@@ -1,0 +1,11 @@
+Estimado (a) CLIENTE DE PRUEBA
+
+Gracias por utilizar su Visa , terminada en 0000 .
+
+Le informamos que su transacción ha sido declinada debido al estatus
+actual que tiene su tarjeta.
+
+A continuación, el detalle de su transacción:
+
+Monto	 Fecha	Comercio	 Estatus	
+RD$148.99	 29/05/2026	 PedidosYa*Plus	 Tarjeta con estatus	

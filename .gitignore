@@ -1,0 +1,52 @@
+# ---- Secretos (nunca al repositorio) ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+token*.json
+credentials*.json
+client_secret*.json
+secrets/
+
+# ---- Datos ----
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+data/
+respaldos/
+
+# ---- Documentos personales (presupuesto real) ----
+plan-app-finanzas.md
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# ---- Android / Gradle ----
+.gradle/
+build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.iml
+.idea/
+.kotlin/
+
+# ---- Sistema ----
+.DS_Store
+Thumbs.db

@@ -1,0 +1,11 @@
+Estimado (a) CLIENTE DE PRUEBA
+
+Gracias por utilizar su VISA DEBITO CLASICA, terminada en 0000.
+
+Le informamos que su transacción ha sido declinada por fondos
+insuficientes.
+
+A continuación el detalle de su transacción:
+
+Monto	Fecha	 Comercio	 Estatus	
+US$20.00	30/11/2026	ANTHROPIC* CLAUDE SUB	Declinada	

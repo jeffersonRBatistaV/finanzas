@@ -1,0 +1,27 @@
+"""Configuración leída de variables de entorno (prefijo FINANZAS_) o del archivo .env."""
+
+from functools import lru_cache
+from zoneinfo import ZoneInfo
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="FINANZAS_", env_file=".env", extra="ignore")
+
+    db_path: str = "data/finanzas.db"
+    api_token_sha256: str = ""
+    zona_horaria: str = "America/Santo_Domingo"
+
+    gmail_client_secret: str = "secrets/client_secret.json"
+    gmail_token: str = "secrets/token.json"
+    gmail_desde: str = "2026/12/01"
+
+    @property
+    def zona(self) -> ZoneInfo:
+        return ZoneInfo(self.zona_horaria)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

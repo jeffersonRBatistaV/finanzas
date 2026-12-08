@@ -1,0 +1,11 @@
+#!/bin/sh
+# /etc/cron.daily/finanzas-respaldo: copia diaria de la base, guarda 30 días.
+set -eu
+DESTINO=/root/respaldos-finanzas
+mkdir -p "$DESTINO"
+chmod 700 "$DESTINO"
+cd /opt/finanzas/server
+runuser -u finanzas -- .venv/bin/python -m app.herramientas respaldo "/tmp/finanzas-$(date +%Y%m%d).db"
+mv "/tmp/finanzas-$(date +%Y%m%d).db" "$DESTINO/"
+chmod 600 "$DESTINO"/*.db
+find "$DESTINO" -name 'finanzas-*.db' -mtime +30 -delete
