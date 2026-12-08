@@ -73,7 +73,7 @@ private data class Destino(val ruta: String, val nombre: String, val icono: Imag
 
 private val DESTINOS = listOf(
     Destino("panel", "Panel", Icons.Filled.Dashboard),
-    Destino("movimientos", "Movimientos", Icons.Filled.ReceiptLong),
+    Destino("movimientos", "Lista", Icons.Filled.ReceiptLong),
     Destino("analisis", "Análisis", Icons.Filled.Insights),
     Destino("plan", "Plan", Icons.Filled.CreditCard),
     Destino("ajustes", "Ajustes", Icons.Filled.Settings),
@@ -223,7 +223,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas") },
+                title = { Text(if (ruta == "movimientos") "Movimientos" else DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas") },
                 actions = {
                     val oculto = com.jeffersonbatista.finanzas.dominio.Privacidad.oculto
                     IconButton(onClick = { vm.alternarPrivacidad() }) {

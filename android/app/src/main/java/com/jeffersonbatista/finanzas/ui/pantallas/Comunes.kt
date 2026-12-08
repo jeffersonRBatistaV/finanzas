@@ -46,9 +46,14 @@ fun Tarjeta(titulo: String? = null, modifier: Modifier = Modifier, contenido: @C
 @Composable
 fun Fila(etiqueta: String, valor: String, destacado: Boolean = false) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(etiqueta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            etiqueta, Modifier.weight(1f).padding(end = 8.dp),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Text(
             valor,
+            maxLines = 1,
+            softWrap = false,
             style = if (destacado) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
             fontWeight = if (destacado) FontWeight.SemiBold else FontWeight.Normal,
         )

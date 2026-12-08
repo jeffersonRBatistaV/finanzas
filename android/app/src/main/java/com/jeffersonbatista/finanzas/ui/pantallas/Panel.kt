@@ -65,7 +65,7 @@ fun PantallaPanel(vm: AppViewModel, irAMovimientos: () -> Unit, padding: Padding
                 )
                 Fila("Cobro del ${resumen.quincena.diaCobro}", pesos(resumen.ingreso, compacto = true))
                 if (resumen.ingresosExtra > 0) Fila("Otros ingresos", "+" + pesos(resumen.ingresosExtra, compacto = true))
-                Fila("Apartado (tarjeta, ahorro, fijos)", "−" + pesos(resumen.apartado, compacto = true))
+                Fila("Apartado", "−" + pesos(resumen.apartado, compacto = true))
                 Fila("Gastado en la quincena", "−" + pesos(resumen.gastado))
                 analisis?.takeIf { it.esActual && it.ritmo.gastable > 0 }?.let { a ->
                     Text(

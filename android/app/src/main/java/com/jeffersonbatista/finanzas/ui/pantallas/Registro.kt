@@ -12,9 +12,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -31,10 +28,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-private val TIPOS = listOf("gasto" to "Gasto", "ingreso" to "Ingreso", "reembolso" to "Reemb.", "pago_tarjeta" to "Tarjeta")
+private val TIPOS = listOf("gasto" to "Gasto", "ingreso" to "Ingreso", "reembolso" to "Reembolso", "pago_tarjeta" to "Pago tarjeta")
 
 /** Registro rápido de un gasto, un reembolso o un pago a la tarjeta. */
 @OptIn(ExperimentalMaterial3Api::class)
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun DialogoRegistro(
     cats: List<Categoria>,
@@ -56,13 +54,14 @@ fun DialogoRegistro(
         title = { Text("Anotar") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    TIPOS.forEachIndexed { i, (clave, nombre) ->
-                        SegmentedButton(
+                // Chips que bajan de línea si no caben: nada de palabras partidas en pantallas angostas
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TIPOS.forEach { (clave, nombre) ->
+                        androidx.compose.material3.FilterChip(
                             selected = tipo == clave,
                             onClick = { tipo = clave },
-                            shape = SegmentedButtonDefaults.itemShape(i, TIPOS.size),
-                        ) { Text(nombre) }
+                            label = { Text(nombre, maxLines = 1) },
+                        )
                     }
                 }
                 CampoMonto(monto, { monto = it })
