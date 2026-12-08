@@ -111,7 +111,7 @@ CATEGORIAS_INICIALES: list[tuple[str, str, int | None, list[str]]] = [
 ]
 
 CONFIG_INICIAL: dict[str, str] = {
-    # Ingresos y apartados reales se ponen en el servidor con PUT /config (el repo es público).
+    # Ingresos y apartados reales se ponen en el servidor con PUT /config (cifras personales fuera del repo).
     "ingreso_quincena_15": "0",          # lo que entra el día 15 (pesos)
     "ingreso_quincena_30": "0",          # lo que entra el día 30
     "apartado_quincena_15": "0",         # p. ej. pago de la tarjeta + ahorro
