@@ -37,6 +37,7 @@ class FinanzasApp : Application() {
         actualizador = Actualizador(this, api, prefs)
         // El APK de una actualización ya instalada no hace falta
         java.io.File(cacheDir, "actualizacion").deleteRecursively()
+        com.jeffersonbatista.finanzas.dominio.Privacidad.oculto = prefs.ocultarMontos
         Canales.crear(this)
         Recordatorios.programarTodos(this)
         Sincronizacion.programarPeriodica(this)

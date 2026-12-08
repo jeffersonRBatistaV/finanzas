@@ -35,6 +35,7 @@ private val DIA_MES = DateTimeFormatter.ofPattern("d/M", ES)
 
 /** Montos cortos para ejes: 12.5k, 950. */
 fun corto(centavos: Long): String {
+    if (com.jeffersonbatista.finanzas.dominio.Privacidad.oculto) return "•••"
     val pesos = centavos / 100.0
     return when {
         pesos >= 1_000_000 -> "%.1fM".format(pesos / 1_000_000)

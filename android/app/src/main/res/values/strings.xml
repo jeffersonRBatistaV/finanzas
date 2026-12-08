@@ -2,4 +2,8 @@
 <resources>
     <string name="app_name">Finanzas</string>
     <string name="lector_paypal">Finanzas: lector de PayPal</string>
+    <string name="widget_nombre">Finanzas: disponible</string>
+    <string name="widget_descripcion">Disponible, gasto por día y topes de la quincena</string>
+    <string name="atajo_anotar">Anotar gasto</string>
+    <string name="atajo_analisis">Análisis</string>
 </resources>

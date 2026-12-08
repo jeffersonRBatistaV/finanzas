@@ -1,0 +1,44 @@
+# Análisis de la competencia
+
+Comparación con las apps de presupuesto premium más usadas (2026) para decidir qué le falta a Finanzas.
+
+| | YNAB | Monarch | Copilot | Wallet / Spendee | **Finanzas** |
+|---|---|---|---|---|---|
+| Precio | US$14.99/mes | US$14.99/mes | US$13/mes, solo iOS (web en Android) | freemium | gratis, propia |
+| Importación automática | Bancos de EE. UU. (Plaid) | Plaid, MX | Plaid | Salt Edge, pocos bancos de RD | **Correos del Popular + PayPal** (funciona en RD) |
+| Presupuesto | Base cero, cada peso asignado | Por categoría / flexible | Por categoría, aprende | Por categoría | **Por quincena, alineado al cobro** |
+| Ritmo de gasto | — | Sí | Gráfico real vs ideal | — | **Sí: por día y proyección** |
+| Recurrentes / suscripciones | Programadas a mano | Detecta | Detecta, avisa subidas | Manual | **Detecta automáticamente** |
+| Gráficos | Informes | Muchos | Muchos | Muchos | **Dona, barras, ritmo, comparación** |
+| Categoría que aprende | Reglas | Reglas | IA que aprende | Reglas | **Aprende al corregir** |
+| Alertas de tope | — | Sí | Sí | Sí | **80 % y alerta insistente al pasarse** |
+| Plan de deuda (tarjeta) | Sí | Parcial | — | — | **Sí, meses para liquidar** |
+| Fondo de ahorro / metas | Sí | Sí | Sí | Sí | Sí (una meta) |
+| Widget de pantalla de inicio | Sí | Sí | Sí | Sí | **Sí** |
+| Bloqueo con huella | Sí | Sí | Face ID | Sí | **Sí** |
+| Exportar CSV | Sí | Sí | Sí | Sí | **Sí** |
+| Búsqueda en el historial | Sí | Sí | Sí | Sí | **Sí** |
+| Modo privado (ocultar montos) | — | — | Sí | — | **Sí** |
+| Sin conexión | Parcial | No | No | Parcial | **Sí, todo local primero** |
+| Privacidad | Datos en su nube | Su nube | Su nube | Su nube | **Tu servidor, solo lectura de Gmail** |
+
+## Qué nos diferencia
+
+- Funciona con bancos dominicanos: ninguna de las grandes lee el Banco Popular.
+- Quincenas reales (15 y 30), no meses: el presupuesto coincide con cuándo entra el dinero.
+- Los datos viven en tu VPS y en tu teléfono, no en la nube de un tercero.
+
+## Ideas que copiamos y cómo
+
+1. **Ritmo de gasto (Copilot)**: línea real contra ideal y "puedes gastar X por día".
+2. **Recurrentes (Copilot, Monarch)**: mismo comercio y monto parecido en meses distintos, 20–40 días entre cobros.
+3. **Hallazgos (Copilot Intelligence)**: frases cortas sobre la quincena sin IA en la nube: proyección, topes pasados, subidas frente a la quincena anterior, próximos cobros.
+4. **Widget, bloqueo, exportar, buscar, modo privado**: lo básico que toda app premium tiene.
+
+## Pendiente (siguiente ronda)
+
+- Varias metas de ahorro.
+- Aviso cuando una suscripción sube de precio.
+- Dividir un gasto en varias categorías.
+
+Fuentes: [NerdWallet, mejores apps de presupuesto 2026](https://www.nerdwallet.com/finance/learn/best-budget-apps), [Engadget](https://www.engadget.com/best-budgeting-apps-120036303.html), [Copilot en la App Store](https://apps.apple.com/us/app/id1447330651), [Panel de Copilot](https://intercom.help/copilotmoney/en/articles/6045480-dashboard-tab-overview), [The Penny Hoarder, reseña de Copilot](https://www.thepennyhoarder.com/budgeting/budgeting-copilot-money-review/).

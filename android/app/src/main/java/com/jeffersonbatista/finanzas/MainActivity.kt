@@ -4,7 +4,24 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -62,9 +79,11 @@ private val DESTINOS = listOf(
     Destino("ajustes", "Ajustes", Icons.Filled.Settings),
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val vm: AppViewModel by viewModels()
     private val destinoPedido = MutableStateFlow<String?>(null)
+    private val bloqueada = MutableStateFlow(false)
+    private var enSegundoPlanDesde = 0L
 
     private val permisoNotif = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -75,10 +94,16 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null) {
             permisoNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        if (vm.prefs.bloqueo && savedInstanceState == null) bloqueada.value = true
         setContent {
             TemaFinanzas {
-                App(vm, destinoPedido) {
-                    if (Build.VERSION.SDK_INT >= 33) permisoNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+                val cerrada by bloqueada.collectAsStateWithLifecycle()
+                if (cerrada) {
+                    PantallaBloqueo { pedirDesbloqueo() }
+                } else {
+                    App(vm, destinoPedido) {
+                        if (Build.VERSION.SDK_INT >= 33) permisoNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
                 }
             }
         }
@@ -92,10 +117,55 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         Sincronizacion.pronto(this)
+        if (bloqueada.value) pedirDesbloqueo()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        enSegundoPlanDesde = System.currentTimeMillis()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Se vuelve a bloquear si estuvo más de 1 minuto en segundo plano
+        if (vm.prefs.bloqueo && enSegundoPlanDesde > 0 && System.currentTimeMillis() - enSegundoPlanDesde > 60_000) {
+            bloqueada.value = true
+        }
+    }
+
+    private var pidiendo = false
+
+    private fun pedirDesbloqueo() {
+        if (pidiendo) return
+        if (!puedeBloquear(this)) { bloqueada.value = false; return }
+        pidiendo = true
+        val prompt = BiometricPrompt(
+            this, ContextCompat.getMainExecutor(this),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    pidiendo = false
+                    bloqueada.value = false
+                }
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    pidiendo = false
+                }
+            },
+        )
+        prompt.authenticate(
+            BiometricPrompt.PromptInfo.Builder()
+                .setTitle("Desbloquear Finanzas")
+                .setSubtitle("Usa tu huella o el PIN del teléfono")
+                .setAllowedAuthenticators(AUTENTICADORES)
+                .build(),
+        )
     }
 
     companion object {
         const val EXTRA_DESTINO = "destino"
+        const val AUTENTICADORES = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+
+        fun puedeBloquear(context: android.content.Context): Boolean =
+            BiometricManager.from(context).canAuthenticate(AUTENTICADORES) == BiometricManager.BIOMETRIC_SUCCESS
     }
 }
 
@@ -122,7 +192,9 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
     }
     LaunchedEffect(pedido) {
         pedido?.let {
-            if (it == com.jeffersonbatista.finanzas.actualizacion.Actualizador.DESTINO) {
+            if (it == "anotar") {
+                registrando = true
+            } else if (it == com.jeffersonbatista.finanzas.actualizacion.Actualizador.DESTINO) {
                 ir("ajustes")
                 vm.buscarActualizacion(instalarSiHay = true)
             } else {
@@ -136,7 +208,13 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
         topBar = {
             TopAppBar(
                 title = { Text(DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas") },
-                actions = { IconButton(onClick = { vm.sincronizarAhora() }) { Icon(Icons.Filled.Sync, "Sincronizar") } },
+                actions = {
+                    val oculto = com.jeffersonbatista.finanzas.dominio.Privacidad.oculto
+                    IconButton(onClick = { vm.alternarPrivacidad() }) {
+                        Icon(if (oculto) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (oculto) "Mostrar montos" else "Ocultar montos")
+                    }
+                    IconButton(onClick = { vm.sincronizarAhora() }) { Icon(Icons.Filled.Sync, "Sincronizar") }
+                },
             )
         },
         bottomBar = {
@@ -170,6 +248,19 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
     if (registrando) {
         DialogoRegistro(cats, cerrar = { registrando = false }) { tipo, monto, fecha, comercio, cat, nota ->
             vm.anotar(tipo, monto, fecha, comercio, cat, nota)
+        }
+    }
+}
+
+@Composable
+private fun PantallaBloqueo(desbloquear: () -> Unit) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Box(contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
+                Text("Finanzas está bloqueada", style = MaterialTheme.typography.titleMedium)
+                Button(onClick = desbloquear) { Text("Desbloquear") }
+            }
         }
     }
 }

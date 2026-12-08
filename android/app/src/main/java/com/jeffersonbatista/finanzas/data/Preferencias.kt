@@ -39,6 +39,15 @@ class Preferencias(context: Context) {
         get() = sp.getLong("ultima_revision_version", 0)
         set(v) = sp.edit().putLong("ultima_revision_version", v).apply()
 
+    var ocultarMontos: Boolean
+        get() = sp.getBoolean("ocultar_montos", false)
+        set(v) = sp.edit().putBoolean("ocultar_montos", v).apply()
+
+    /** Pedir huella o PIN del teléfono al abrir la app. */
+    var bloqueo: Boolean
+        get() = sp.getBoolean("bloqueo", false)
+        set(v) = sp.edit().putBoolean("bloqueo", v).apply()
+
     val configurado: Boolean get() = servidor.startsWith("https://") && token.isNotEmpty()
 
     /** Últimas notificaciones de PayPal vistas, para revisar el formato si el parser falla. */

@@ -74,3 +74,27 @@ class AnalisisTest {
         assertEquals(2, top[0].veces)
     }
 }
+
+class ExportarTest {
+    @Test fun csvEscapaYUsaNombres() {
+        val cats = listOf(Categoria("comida", "Comida"))
+        val txs = listOf(
+            Transaccion(id = "1", tipo = "gasto", montoCentavos = 123456, fecha = "2026-12-01", comercio = "Pizza, \"La\"", categoriaId = "comida"),
+            Transaccion(id = "2", tipo = "gasto", montoCentavos = 100, fecha = "2026-12-02", comercio = "X", borrado = true),
+        )
+        val csv = com.jeffersonbatista.finanzas.data.Exportar.csv(txs, cats)
+        val lineas = csv.trimEnd().split("\r\n")
+        assertEquals(2, lineas.size)
+        assertEquals("2026-12-01,Gasto,\"Pizza, \"\"La\"\"\",Comida,1234.56,DOP,manual,,", lineas[1])
+    }
+
+    @Test fun privacidadOcultaMontos() {
+        Privacidad.oculto = true
+        try {
+            assertEquals("RD$•••", pesos(5000))
+        } finally {
+            Privacidad.oculto = false
+        }
+        assertEquals("RD$50.00", pesos(5000))
+    }
+}

@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,6 +89,22 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
             } else {
                 OutlinedButton(onClick = { vm.buscarActualizacion() }) { Text("Buscar actualización") }
             }
+        }
+
+        Tarjeta("Privacidad y datos") {
+            var bloqueo by remember { mutableStateOf(vm.prefs.bloqueo) }
+            val disponible = remember { com.jeffersonbatista.finanzas.MainActivity.puedeBloquear(context) }
+            Interruptor(
+                "Pedir huella o PIN al abrir",
+                if (disponible) "Se vuelve a bloquear tras 1 minuto fuera de la app" else "Configura una huella o un PIN en el teléfono para usarlo",
+                bloqueo, disponible,
+            ) { bloqueo = it; vm.prefs.bloqueo = it }
+            Interruptor(
+                "Ocultar montos",
+                "También con el ojo de la barra superior",
+                com.jeffersonbatista.finanzas.dominio.Privacidad.oculto, true,
+            ) { vm.alternarPrivacidad() }
+            OutlinedButton(onClick = { vm.exportarCsv { context.startActivity(it) } }) { Text("Exportar movimientos (CSV)") }
         }
 
         Tarjeta("Topes por quincena") {
@@ -191,4 +208,15 @@ private fun DialogoValor(titulo: String, inicial: String, ayuda: String?, cerrar
         confirmButton = { TextButton(onClick = { if (guardar(texto.trim())) cerrar() else error = true }) { Text("Guardar") } },
         dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
     )
+}
+
+@Composable
+private fun Interruptor(titulo: String, detalle: String, activo: Boolean, habilitado: Boolean, cambiar: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(titulo)
+            Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = activo, onCheckedChange = cambiar, enabled = habilitado)
+    }
 }

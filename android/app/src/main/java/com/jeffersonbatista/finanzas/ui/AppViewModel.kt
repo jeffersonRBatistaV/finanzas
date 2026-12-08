@@ -119,6 +119,35 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun cambioLocal() {
         Sincronizacion.pronto(app)
+        viewModelScope.launch { com.jeffersonbatista.finanzas.widget.WidgetFinanzas.actualizar(app) }
+    }
+
+    fun alternarPrivacidad() {
+        val nuevo = !com.jeffersonbatista.finanzas.dominio.Privacidad.oculto
+        com.jeffersonbatista.finanzas.dominio.Privacidad.oculto = nuevo
+        prefs.ocultarMontos = nuevo
+        viewModelScope.launch { com.jeffersonbatista.finanzas.widget.WidgetFinanzas.actualizar(app) }
+    }
+
+    /** Escribe el CSV en la caché y devuelve el Intent para compartirlo. */
+    fun exportarCsv(alListo: (android.content.Intent) -> Unit) = viewModelScope.launch {
+        try {
+            val texto = com.jeffersonbatista.finanzas.data.Exportar.csv(repo.todasLasTransacciones(), repo.todasLasCategorias())
+            val archivo = java.io.File(app.cacheDir, "exportes/finanzas-${LocalDate.now()}.csv")
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                archivo.parentFile?.mkdirs()
+                archivo.writeText(texto, Charsets.UTF_8)
+            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(app, "${app.packageName}.archivos", archivo)
+            val enviar = android.content.Intent(android.content.Intent.ACTION_SEND)
+                .setType("text/csv")
+                .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                .putExtra(android.content.Intent.EXTRA_SUBJECT, "Movimientos de Finanzas")
+                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            alListo(android.content.Intent.createChooser(enviar, "Exportar movimientos"))
+        } catch (e: Exception) {
+            _mensaje.value = "No se pudo exportar: ${e.message}"
+        }
     }
 
     fun anotar(tipo: String, monto: Long, fecha: LocalDate, comercio: String, categoriaId: String?, nota: String) =

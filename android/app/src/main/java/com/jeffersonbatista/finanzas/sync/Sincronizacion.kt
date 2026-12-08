@@ -24,6 +24,7 @@ class TrabajoSync(context: Context, params: WorkerParameters) : CoroutineWorker(
         return try {
             val primera = app.repo.sincronizar()
             app.alertas.revisarNuevas(silencioso = primera)
+            com.jeffersonbatista.finanzas.widget.WidgetFinanzas.actualizar(app)
             try {
                 app.actualizador.revisarYAvisar()
             } catch (_: Exception) {
