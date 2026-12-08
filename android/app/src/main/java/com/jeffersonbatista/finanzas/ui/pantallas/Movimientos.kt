@@ -15,6 +15,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -64,6 +68,11 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
     val cats by vm.categorias.collectAsStateWithLifecycle()
     val nombres = cats.associate { it.id to it.nombre }
     var abierta by remember { mutableStateOf<Transaccion?>(null) }
+    val texto by vm.busqueda.collectAsStateWithLifecycle()
+    val filtro by vm.filtroCategoria.collectAsStateWithLifecycle()
+    val buscando = texto.isNotBlank()
+    val total = txs.filter { com.jeffersonbatista.finanzas.dominio.Calculos.cuenta(it) && it.moneda == "DOP" }
+        .sumOf { if (it.tipo == "reembolso") -it.montoCentavos else it.montoCentavos }
 
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -76,8 +85,33 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
             )
             IconButton(onClick = vm::quincenaSiguiente) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Quincena siguiente") }
         }
+        OutlinedTextField(
+            texto, vm::buscar,
+            placeholder = { Text("Buscar comercio o nota en todo el historial") },
+            leadingIcon = { Icon(Icons.Filled.Search, null) },
+            trailingIcon = { if (buscando) IconButton(onClick = { vm.buscar("") }) { Icon(Icons.Filled.Close, "Borrar búsqueda") } },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FilterChip(selected = filtro == null, onClick = { vm.filtrarCategoria(null) }, label = { Text("Todas") })
+            cats.forEach { c ->
+                FilterChip(selected = filtro == c.id, onClick = { vm.filtrarCategoria(if (filtro == c.id) null else c.id) }, label = { Text(c.nombre) })
+            }
+        }
+        if (txs.isNotEmpty() && (buscando || filtro != null)) {
+            Text(
+                "${txs.size} movimiento(s) · ${pesos(total)}" + if (buscando) " en todo el historial" else "",
+                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (txs.isEmpty()) {
-            Text("No hay movimientos en esta quincena.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (buscando || filtro != null) "Nada coincide con el filtro." else "No hay movimientos en esta quincena.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 88.dp)) {
             txs.groupBy { it.fecha }.forEach { (fecha, delDia) ->

@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
@@ -44,6 +45,7 @@ import com.jeffersonbatista.finanzas.sync.Sincronizacion
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import com.jeffersonbatista.finanzas.ui.pantallas.DialogoRegistro
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaAjustes
+import com.jeffersonbatista.finanzas.ui.pantallas.PantallaAnalisis
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaMovimientos
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaPanel
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaPlan
@@ -55,7 +57,8 @@ private data class Destino(val ruta: String, val nombre: String, val icono: Imag
 private val DESTINOS = listOf(
     Destino("panel", "Panel", Icons.Filled.Dashboard),
     Destino("movimientos", "Movimientos", Icons.Filled.ReceiptLong),
-    Destino("plan", "Tarjeta y ahorro", Icons.Filled.CreditCard),
+    Destino("analisis", "Análisis", Icons.Filled.Insights),
+    Destino("plan", "Plan", Icons.Filled.CreditCard),
     Destino("ajustes", "Ajustes", Icons.Filled.Settings),
 )
 
@@ -158,6 +161,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
         NavHost(nav, startDestination = "panel") {
             composable("panel") { PantallaPanel(vm, { ir("movimientos") }, padding) }
             composable("movimientos") { PantallaMovimientos(vm, padding) }
+            composable("analisis") { PantallaAnalisis(vm, padding) }
             composable("plan") { PantallaPlan(vm, padding) }
             composable("ajustes") { PantallaAjustes(vm, padding, pedirPermisoNotif) }
         }

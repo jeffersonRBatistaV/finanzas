@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffersonbatista.finanzas.dominio.EstadoCategoria
+import com.jeffersonbatista.finanzas.dominio.Hallazgo
+import com.jeffersonbatista.finanzas.dominio.Tono
 import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.notif.Recordatorios
 import com.jeffersonbatista.finanzas.ui.AppViewModel
@@ -37,6 +39,7 @@ import java.time.LocalDate
 fun PantallaPanel(vm: AppViewModel, irAMovimientos: () -> Unit, padding: PaddingValues) {
     val r by vm.resumen.collectAsStateWithLifecycle()
     val estado by vm.prefs.estadoSync.collectAsStateWithLifecycle()
+    val analisis by vm.analisis.collectAsStateWithLifecycle()
     val resumen = r ?: return
 
     LazyColumn(
@@ -60,6 +63,14 @@ fun PantallaPanel(vm: AppViewModel, irAMovimientos: () -> Unit, padding: Padding
                 Fila("Cobro del ${resumen.quincena.diaCobro}", pesos(resumen.ingreso, compacto = true))
                 Fila("Apartado (tarjeta, ahorro, fijos)", "−" + pesos(resumen.apartado, compacto = true))
                 Fila("Gastado en la quincena", "−" + pesos(resumen.gastado))
+                analisis?.takeIf { it.esActual && it.ritmo.gastable > 0 }?.let { a ->
+                    Text(
+                        "Puedes gastar ${pesos(a.ritmo.porDia, compacto = true)} por día durante ${a.ritmo.diasRestantes} día(s)",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
                 if (resumen.ingreso == 0L) {
                     Text(
                         "Configura tus ingresos en Ajustes → Presupuesto.",
@@ -69,6 +80,9 @@ fun PantallaPanel(vm: AppViewModel, irAMovimientos: () -> Unit, padding: Padding
                 }
                 Text(estado, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
+        analisis?.hallazgos?.take(3)?.takeIf { it.isNotEmpty() }?.let { hs ->
+            item { Tarjeta("Para tener en cuenta") { hs.forEach { FilaHallazgo(it) } } }
         }
         if (resumen.sinCategoria > 0) {
             item {
@@ -124,5 +138,17 @@ private fun BarraCategoria(e: EstadoCategoria) {
             Text("Sin tope", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.padding(bottom = 4.dp))
+    }
+}
+
+@Composable
+fun FilaHallazgo(h: Hallazgo) {
+    Row(verticalAlignment = Alignment.Top) {
+        Text(
+            when (h.tono) { Tono.BUENO -> "●"; Tono.ALERTA -> "●"; Tono.NEUTRO -> "●" },
+            color = when (h.tono) { Tono.BUENO -> ColoresNivel.ok; Tono.ALERTA -> ColoresNivel.excedido; Tono.NEUTRO -> ColoresNivel.aviso },
+            modifier = Modifier.padding(end = 8.dp),
+        )
+        Text(h.texto, style = MaterialTheme.typography.bodyMedium)
     }
 }

@@ -1,0 +1,76 @@
+package com.jeffersonbatista.finanzas.dominio
+
+import com.jeffersonbatista.finanzas.data.local.Categoria
+import com.jeffersonbatista.finanzas.data.local.Transaccion
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+
+class AnalisisTest {
+    private fun d(s: String) = LocalDate.parse(s)
+    private fun g(id: String, monto: Long, fecha: String, comercio: String, cat: String = "otros") =
+        Transaccion(id = id, tipo = "gasto", montoCentavos = monto, fecha = fecha, comercio = comercio, categoriaId = cat)
+
+    @Test fun ritmoDeLaQuincena() {
+        val q = Quincena.de(d("2026-12-07")) // 30 nov – 14 dic: 15 días
+        val r = Analisis.ritmo(q, d("2026-12-04"), gastado = 500_000, gastable = 1_500_000)
+        assertEquals(15, r.diasTotales)
+        assertEquals(5, r.diasTranscurridos)
+        assertEquals(11, r.diasRestantes)
+        assertEquals(1_000_000L / 11, r.porDia)
+        assertEquals(1_500_000L, r.proyeccion) // 5,000 en 5 días -> 15,000 en 15
+        assertEquals(500_000L, r.ideal)
+    }
+
+    @Test fun ritmoSinDisponibleNoEsNegativo() {
+        val q = Quincena.de(d("2026-12-07"))
+        val r = Analisis.ritmo(q, d("2026-12-10"), gastado = 2_000_000, gastable = 1_000_000)
+        assertEquals(0L, r.porDia)
+    }
+
+    @Test fun historialDeQuincenas() {
+        val txs = listOf(g("1", 10_000, "2026-12-01", "A"), g("2", 20_000, "2026-11-20", "B"), g("3", 5_000, "2026-10-01", "C"))
+        val h = Analisis.historial(txs, Quincena.de(d("2026-12-07")), Presupuesto(ingreso30 = 100), n = 3)
+        assertEquals(3, h.size)
+        assertEquals(d("2026-11-30"), h.last().quincena.inicio)
+        assertEquals(10_000L, h.last().gastado)
+        assertEquals(20_000L, h[1].gastado)
+        assertEquals(100L, h.last().ingreso)
+    }
+
+    @Test fun detectaSuscripcionMensual() {
+        val txs = listOf(
+            g("1", 59_900, "2026-09-05", "NETFLIX.COM"),
+            g("2", 59_900, "2026-10-05", "NETFLIX.COM"),
+            g("3", 61_000, "2026-11-05", "NETFLIX.COM"),
+            g("4", 300_000, "2026-11-06", "SUPERMERCADO NACIONAL"),
+            g("5", 80_000, "2026-11-20", "SUPERMERCADO NACIONAL"),
+        )
+        val r = Analisis.recurrentes(txs, 62.0, d("2026-12-01"))
+        assertEquals(1, r.size)
+        assertEquals("NETFLIX.COM", r[0].comercio)
+        assertEquals(d("2026-12-05"), r[0].proxima)
+        assertEquals(3, r[0].veces)
+    }
+
+    @Test fun recurrenteAbandonadoNoAparece() {
+        val txs = listOf(g("1", 50_000, "2026-05-05", "SPOTIFY"), g("2", 50_000, "2026-06-05", "SPOTIFY"))
+        assertTrue(Analisis.recurrentes(txs, 62.0, d("2026-12-01")).isEmpty())
+    }
+
+    @Test fun comparaConQuincenaAnterior() {
+        val cats = listOf(Categoria("comida", "Comida"), Categoria("otros", "Otros"))
+        val txs = listOf(g("1", 30_000, "2026-12-01", "X", "comida"), g("2", 10_000, "2026-11-20", "X", "comida"))
+        val c = Analisis.comparacion(cats, txs, Quincena.de(d("2026-12-07")), 62.0)
+        assertEquals(1, c.size)
+        assertEquals(20_000L, c[0].diferencia)
+    }
+
+    @Test fun topComerciosAgrupaPorNombre() {
+        val txs = listOf(g("1", 100, "2026-12-01", "Uber Eats"), g("2", 200, "2026-12-02", "UBER EATS"), g("3", 50, "2026-12-02", "Shell"))
+        val top = Analisis.topComercios(txs, Quincena.de(d("2026-12-07")), 62.0)
+        assertEquals(300L, top[0].total)
+        assertEquals(2, top[0].veces)
+    }
+}

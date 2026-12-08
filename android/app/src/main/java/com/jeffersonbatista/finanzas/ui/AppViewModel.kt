@@ -6,7 +6,15 @@ import androidx.lifecycle.viewModelScope
 import com.jeffersonbatista.finanzas.FinanzasApp
 import com.jeffersonbatista.finanzas.data.local.Categoria
 import com.jeffersonbatista.finanzas.data.local.Transaccion
+import com.jeffersonbatista.finanzas.dominio.Analisis
 import com.jeffersonbatista.finanzas.dominio.Calculos
+import com.jeffersonbatista.finanzas.dominio.CambioCategoria
+import com.jeffersonbatista.finanzas.dominio.Comercio
+import com.jeffersonbatista.finanzas.dominio.Hallazgo
+import com.jeffersonbatista.finanzas.dominio.Recurrente
+import com.jeffersonbatista.finanzas.dominio.Ritmo
+import com.jeffersonbatista.finanzas.dominio.TotalQuincena
+import com.jeffersonbatista.finanzas.dominio.normalizar
 import com.jeffersonbatista.finanzas.dominio.Presupuesto
 import com.jeffersonbatista.finanzas.dominio.Quincena
 import com.jeffersonbatista.finanzas.dominio.ResumenPanel
@@ -21,6 +29,20 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+
+/** Todo lo que muestran el Panel (ritmo, hallazgos) y la pestaña Análisis. */
+data class DatosAnalisis(
+    val resumen: ResumenPanel,
+    val ritmo: Ritmo,
+    /** Gasto acumulado por día de la quincena, hasta hoy. */
+    val acumulado: List<Long>,
+    val historial: List<TotalQuincena>,
+    val comparacion: List<CambioCategoria>,
+    val topComercios: List<Comercio>,
+    val recurrentes: List<Recurrente>,
+    val hallazgos: List<Hallazgo>,
+    val esActual: Boolean,
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -42,13 +64,52 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val presupuesto = repo.presupuesto.estado(Presupuesto())
     val cortes = repo.cortes.estado(emptyList())
     val aportes = repo.aportes.estado(emptyList())
-    val movimientos = _quincena.flatMapLatest { repo.transaccionesDe(it) }.estado(emptyList())
+    private val _busqueda = MutableStateFlow("")
+    val busqueda: StateFlow<String> = _busqueda.asStateFlow()
+    private val _filtroCategoria = MutableStateFlow<String?>(null)
+    val filtroCategoria: StateFlow<String?> = _filtroCategoria.asStateFlow()
+    fun buscar(texto: String) { _busqueda.value = texto }
+    fun filtrarCategoria(id: String?) { _filtroCategoria.value = id }
+
+    /** Movimientos de la quincena; si hay búsqueda, de todo el historial. */
+    val movimientos: StateFlow<List<Transaccion>> = combine(
+        _quincena.flatMapLatest { repo.transaccionesDe(it) }, repo.transacciones, _busqueda, _filtroCategoria,
+    ) { deQuincena, todas, texto, cat ->
+        val base = if (texto.isBlank()) deQuincena else {
+            val t = normalizar(texto)
+            todas.filter { !it.borrado && (normalizar(it.comercio).contains(t) || normalizar(it.nota).contains(t) || normalizar(it.alias).contains(t)) }
+                .sortedByDescending { it.fecha }
+        }
+        if (cat == null) base else base.filter { it.categoriaId == cat }
+    }.estado(emptyList())
 
     val resumen: StateFlow<ResumenPanel?> = combine(
         combine(repo.categorias, repo.transacciones, repo.cortes) { c, t, k -> Triple(c, t, k) },
         repo.aportes, repo.presupuesto, _quincena,
     ) { (cats, txs, cortes), aportes, p, q ->
         Calculos.resumen(LocalDate.now(), cats, txs, cortes, aportes, p, q)
+    }.estado(null)
+
+    val analisis: StateFlow<DatosAnalisis?> = combine(
+        repo.categorias, repo.transacciones, repo.presupuesto, _quincena, resumen,
+    ) { cats, txs, p, q, r ->
+        if (r == null) return@combine null
+        val hoy = LocalDate.now()
+        val ritmo = Analisis.ritmo(q, hoy, r.gastado, r.ingreso - r.apartado)
+        val diario = Analisis.porDia(txs, q, p.tasaUsdDop)
+        var suma = 0L
+        val acumulado = (0 until ritmo.diasTranscurridos).map { i -> suma += diario[q.inicio.plusDays(i.toLong())] ?: 0; suma }
+        val comparacion = Analisis.comparacion(cats, txs, q, p.tasaUsdDop)
+        val recurrentes = Analisis.recurrentes(txs, p.tasaUsdDop, hoy)
+        DatosAnalisis(
+            r, ritmo, acumulado,
+            Analisis.historial(txs, q, p),
+            comparacion,
+            Analisis.topComercios(txs, q, p.tasaUsdDop),
+            recurrentes,
+            Analisis.hallazgos(r, ritmo, comparacion, recurrentes, hoy),
+            q.contiene(hoy),
+        )
     }.estado(null)
 
     fun quincenaAnterior() { _quincena.value = _quincena.value.anterior() }
