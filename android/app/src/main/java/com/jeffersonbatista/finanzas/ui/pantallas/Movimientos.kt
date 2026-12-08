@@ -3,6 +3,7 @@ package com.jeffersonbatista.finanzas.ui.pantallas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -171,6 +172,7 @@ private fun DialogoMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppView
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SelectorCategoria(cats: List<Categoria>, actual: String?, alElegir: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
