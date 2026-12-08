@@ -14,6 +14,12 @@ class Settings(BaseSettings):
     zona_horaria: str = "America/Santo_Domingo"
 
     # Actualizaciones de la app: carpeta del APK y hash del token que usa GitHub Actions para subirlo
+    # IA de respaldo (DeepSeek u otra API compatible con OpenAI). Sin clave, no se usa.
+    ia_api_key: str = ""
+    ia_url: str = "https://api.deepseek.com/v1"
+    ia_modelo: str = "deepseek-chat"
+    ia_max_llamadas_dia: int = 40
+
     apk_dir: str = "data/apk"
     subida_token_sha256: str = ""
 

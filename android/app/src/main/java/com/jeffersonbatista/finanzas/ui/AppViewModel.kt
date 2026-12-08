@@ -229,6 +229,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val _usoIa = MutableStateFlow<com.jeffersonbatista.finanzas.data.remote.UsoIa?>(null)
+    val usoIa: StateFlow<com.jeffersonbatista.finanzas.data.remote.UsoIa?> = _usoIa.asStateFlow()
+
+    fun cargarUsoIa() = viewModelScope.launch {
+        if (!prefs.configurado) return@launch
+        _usoIa.value = try {
+            com.jeffersonbatista.finanzas.data.remote.Api({ prefs.servidor }, { prefs.token }).usoIa()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun guardarServidor(url: String, token: String) {
         prefs.servidor = url
         if (token.isNotBlank()) prefs.token = token

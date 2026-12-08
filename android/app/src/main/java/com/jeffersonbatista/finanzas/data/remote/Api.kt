@@ -40,6 +40,15 @@ data class InfoVersion(
 )
 
 @Serializable
+data class UsoIa(
+    val activa: Boolean = false,
+    @kotlinx.serialization.SerialName("llamadas_hoy") val llamadasHoy: Int = 0,
+    @kotlinx.serialization.SerialName("llamadas_mes") val llamadasMes: Int = 0,
+    @kotlinx.serialization.SerialName("tokens_entrada_mes") val tokensEntradaMes: Long = 0,
+    @kotlinx.serialization.SerialName("tokens_salida_mes") val tokensSalidaMes: Long = 0,
+)
+
+@Serializable
 data class RespuestaBajada(val ahora: Long, val cambios: CambiosServidor)
 
 @Serializable
@@ -87,6 +96,8 @@ class Api(private val base: () -> String, private val token: () -> String) {
         val cuerpo = """{"cambios":${JSON.encodeToString(CambiosServidor.serializer(), cambios)}}"""
         return JSON.decodeFromString(ejecutar(peticion("/sync").post(cuerpo.toRequestBody(tipoJson)).build()))
     }
+
+    suspend fun usoIa(): UsoIa = JSON.decodeFromString(ejecutar(peticion("/ia").get().build()))
 
     /** Última versión publicada en el servidor, o null si aún no hay ninguna. */
     suspend fun version(): InfoVersion? = try {

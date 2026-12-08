@@ -36,6 +36,24 @@ def salud() -> dict:
     return {"ok": True, "version": __version__}
 
 
+@app.get("/ia", tags=["sistema"], dependencies=protegido)
+def uso_ia(con: sqlite3.Connection = Depends(get_db)) -> dict:
+    from app import ia
+    from app.config import get_settings
+
+    mes = con.execute(
+        "SELECT COUNT(*), COALESCE(SUM(tokens_entrada), 0), COALESCE(SUM(tokens_salida), 0) FROM uso_ia "
+        "WHERE strftime('%Y-%m', creado / 1000, 'unixepoch') = strftime('%Y-%m', 'now')"
+    ).fetchone()
+    return {
+        "activa": ia.disponible(get_settings()),
+        "llamadas_hoy": ia.llamadas_hoy(con),
+        "llamadas_mes": mes[0],
+        "tokens_entrada_mes": mes[1],
+        "tokens_salida_mes": mes[2],
+    }
+
+
 @app.get("/resumen", tags=["panel"], dependencies=protegido)
 def ver_resumen(
     fecha: date | None = None,

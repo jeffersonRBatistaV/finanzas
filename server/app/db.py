@@ -118,6 +118,24 @@ MIGRACIONES.append(
     """
 )
 
+# v3: registro de uso de la IA y comercios ya consultados (cada uno se pregunta una sola vez)
+MIGRACIONES.append(
+    """
+    CREATE TABLE uso_ia (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        creado INTEGER NOT NULL,
+        uso TEXT NOT NULL,
+        tokens_entrada INTEGER NOT NULL DEFAULT 0,
+        tokens_salida INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE ia_comercios (
+        clave TEXT PRIMARY KEY,
+        categoria_id TEXT NOT NULL,
+        creado INTEGER NOT NULL
+    );
+    """
+)
+
 # Categorías y reglas iniciales (sección 5 del plan). Topes en pesos por quincena.
 CATEGORIAS_INICIALES: list[tuple[str, str, int | None, list[str]]] = [
     ("combustible", "Combustible", 4750,
