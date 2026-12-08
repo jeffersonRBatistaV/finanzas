@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -106,6 +108,18 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
         }
 
         item {
+            Tarjeta("Día a día") {
+                val presupuestoDia = if (datos.ritmo.gastable > 0) datos.ritmo.gastable / datos.ritmo.diasTotales else 0L
+                CalendarioGasto(q, datos.diario, presupuestoDia)
+                Text(
+                    if (presupuestoDia > 0) "Verde: por debajo de ${pesos(presupuestoDia, compacto = true)} al día. Rojo: por encima."
+                    else "Más intenso = más gasto ese día.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        item {
             Tarjeta("Últimas quincenas") {
                 Barras(
                     datos.historial.map {
@@ -178,6 +192,39 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                     }
                     Fila("Total al mes", pesos(datos.recurrentes.sumOf { it.montoTipico }, compacto = true), destacado = true)
                 }
+            }
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun CalendarioGasto(q: com.jeffersonbatista.finanzas.dominio.Quincena, diario: Map<java.time.LocalDate, Long>, presupuestoDia: Long) {
+    val dias = generateSequence(q.inicio) { it.plusDays(1) }.takeWhile { !it.isAfter(q.fin) }.toList()
+    val hoy = java.time.LocalDate.now()
+    val maximo = (diario.values.maxOrNull() ?: 0).coerceAtLeast(1)
+    val vacio = MaterialTheme.colorScheme.surfaceContainerHigh
+    androidx.compose.foundation.layout.FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        dias.forEach { d ->
+            val g = diario[d] ?: 0
+            val color = when {
+                d.isAfter(hoy) -> vacio.copy(alpha = 0.4f)
+                g <= 0 -> vacio
+                presupuestoDia > 0 && g > presupuestoDia -> ColoresNivel.excedido.copy(alpha = (0.35f + 0.65f * g / maximo).coerceAtMost(1f))
+                else -> ColoresNivel.ok.copy(alpha = (0.3f + 0.7f * g / maximo).coerceAtMost(1f))
+            }
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(38.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "${d.dayOfMonth}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (d == hoy) FontWeight.Bold else FontWeight.Normal,
+                )
             }
         }
     }

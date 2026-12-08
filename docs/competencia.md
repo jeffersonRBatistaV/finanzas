@@ -35,10 +35,17 @@ Comparación con las apps de presupuesto premium más usadas (2026) para decidir
 3. **Hallazgos (Copilot Intelligence)**: frases cortas sobre la quincena sin IA en la nube: proyección, topes pasados, subidas frente a la quincena anterior, próximos cobros.
 4. **Widget, bloqueo, exportar, buscar, modo privado**: lo básico que toda app premium tiene.
 
-## Pendiente (siguiente ronda)
+## Hecho para usarla sin tocar nada
+
+- Aporte mensual al ahorro registrado solo; el balance de la tarjeta sale del aviso del banco.
+- Más de 120 patrones de comercios de RD y recategorización automática de lo que queda en Otros.
+- Resúmenes por notificación al cerrar cada quincena y cada domingo.
+- Aviso cuando una suscripción sube de precio.
+- Deshacer y papelera para lo borrado por error.
+
+## Pendiente
 
 - Varias metas de ahorro.
-- Aviso cuando una suscripción sube de precio.
 - Dividir un gasto en varias categorías.
 
 Fuentes: [NerdWallet, mejores apps de presupuesto 2026](https://www.nerdwallet.com/finance/learn/best-budget-apps), [Engadget](https://www.engadget.com/best-budgeting-apps-120036303.html), [Copilot en la App Store](https://apps.apple.com/us/app/id1447330651), [Panel de Copilot](https://intercom.help/copilotmoney/en/articles/6045480-dashboard-tab-overview), [The Penny Hoarder, reseña de Copilot](https://www.thepennyhoarder.com/budgeting/budgeting-copilot-money-review/).

@@ -42,6 +42,7 @@ data class DatosAnalisis(
     val recurrentes: List<Recurrente>,
     val hallazgos: List<Hallazgo>,
     val esActual: Boolean,
+    val diario: Map<LocalDate, Long> = emptyMap(),
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -109,6 +110,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             recurrentes,
             Analisis.hallazgos(r, ritmo, comparacion, recurrentes, hoy),
             q.contiene(hoy),
+            diario,
         )
     }.estado(null)
 
