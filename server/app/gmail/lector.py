@@ -74,6 +74,22 @@ def desde_efectivo(con: sqlite3.Connection, desde_config: str) -> str:
     return max(fecha.strftime("%Y/%m/%d"), desde_config)
 
 
+def _leer_con_reintentos(cliente, srv, gid: str, intentos: int = 4):
+    """Gmail limita las consultas por minuto: si se pasa, espera y reintenta."""
+    import time
+
+    from googleapiclient.errors import HttpError
+
+    for i in range(intentos):
+        try:
+            return cliente.leer(srv, gid)
+        except HttpError as e:
+            if e.resp.status not in (403, 429) or i == intentos - 1 or "Quota" not in str(e):
+                raise
+            time.sleep(30 * (i + 1))
+    raise RuntimeError("inalcanzable")
+
+
 def ejecutar(desde: str | None = None, releer_omitidos: bool = False) -> dict[str, int]:
     """Lee correos nuevos. Con `releer_omitidos`, vuelve a mirar los que antes no se reconocieron
     (útil cuando se añade un formato nuevo, como los depósitos)."""
@@ -91,7 +107,7 @@ def ejecutar(desde: str | None = None, releer_omitidos: bool = False) -> dict[st
             if not (releer_omitidos and previo == "ignorado: no aplica"):
                 continue
             con.execute("DELETE FROM correos_procesados WHERE gmail_id = ?", (gid,))
-        resultado = procesar(con, cliente.leer(srv, gid))
+        resultado = procesar(con, _leer_con_reintentos(cliente, srv, gid))
         marcar(con, gid, resultado)
         clave = resultado.split(":")[0]
         conteo[clave] = conteo.get(clave, 0) + 1
