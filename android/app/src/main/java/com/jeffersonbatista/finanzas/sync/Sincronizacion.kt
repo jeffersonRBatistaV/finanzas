@@ -24,6 +24,11 @@ class TrabajoSync(context: Context, params: WorkerParameters) : CoroutineWorker(
         return try {
             val primera = app.repo.sincronizar()
             app.alertas.revisarNuevas(silencioso = primera)
+            try {
+                app.actualizador.revisarYAvisar()
+            } catch (_: Exception) {
+                // Revisar versiones nunca debe hacer fallar la sincronización
+            }
             Result.success()
         } catch (e: ErrorApi) {
             app.prefs.ponerEstadoSync("Error: ${e.message}")

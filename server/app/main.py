@@ -9,7 +9,7 @@ from datetime import date
 from fastapi import Depends, FastAPI
 
 from app import __version__
-from app.api import catalogo, sync, transacciones
+from app.api import actualizacion, catalogo, sync, transacciones
 from app.api.deps import cerrar_conexiones, get_db, hoy
 from app.auth import requerir_token
 from app.dominio.resumen import resumen
@@ -27,6 +27,8 @@ protegido = [Depends(requerir_token)]
 app.include_router(transacciones.router, dependencies=protegido)
 app.include_router(catalogo.router, dependencies=protegido)
 app.include_router(sync.router, dependencies=protegido)
+app.include_router(actualizacion.publico, dependencies=protegido)
+app.include_router(actualizacion.subida)
 
 
 @app.get("/salud", tags=["sistema"])

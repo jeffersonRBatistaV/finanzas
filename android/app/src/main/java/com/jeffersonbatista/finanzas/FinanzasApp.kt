@@ -1,6 +1,7 @@
 package com.jeffersonbatista.finanzas
 
 import android.app.Application
+import com.jeffersonbatista.finanzas.actualizacion.Actualizador
 import com.jeffersonbatista.finanzas.data.Preferencias
 import com.jeffersonbatista.finanzas.data.Repositorio
 import com.jeffersonbatista.finanzas.data.local.BaseDatos
@@ -22,14 +23,20 @@ class FinanzasApp : Application() {
         private set
     lateinit var alertas: Alertas
         private set
+    lateinit var actualizador: Actualizador
+        private set
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
         super.onCreate()
         prefs = Preferencias(this)
-        repo = Repositorio(BaseDatos.crear(this), prefs, Api({ prefs.servidor }, { prefs.token }))
+        val api = Api({ prefs.servidor }, { prefs.token })
+        repo = Repositorio(BaseDatos.crear(this), prefs, api)
         alertas = Alertas(this, repo)
+        actualizador = Actualizador(this, api, prefs)
+        // El APK de una actualización ya instalada no hace falta
+        java.io.File(cacheDir, "actualizacion").deleteRecursively()
         Canales.crear(this)
         Recordatorios.programarTodos(this)
         Sincronizacion.programarPeriodica(this)

@@ -1,5 +1,6 @@
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -174,3 +175,49 @@ def test_banco_despues_de_notificacion_usd_queda_como_original(cliente):
     assert filas[0]["categoria_id"] == "digitales"
     todas = cliente.get("/transacciones", params={"incluir_duplicados": True}).json()
     assert next(f for f in todas if f["id"] == notif["id"])["duplicado_de"] == banco.id
+
+
+SUBIDA = "token-de-subida"
+
+
+@pytest.fixture
+def cliente_apk(tmp_path):
+    from app.api import deps
+    from app.auth import hash_token
+    from app.config import Settings, get_settings
+    from tests.conftest import TOKEN
+
+    settings = Settings(
+        db_path=str(tmp_path / "p.db"), api_token_sha256=hash_token(TOKEN),
+        subida_token_sha256=hash_token(SUBIDA), apk_dir=str(tmp_path / "apk"),
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        yield c
+    app.dependency_overrides.clear()
+    deps.cerrar_conexiones()
+
+
+def subir(c, cuerpo, token=SUBIDA, code="7"):
+    return c.put("/app/apk", content=cuerpo, headers={
+        "Authorization": f"Bearer {token}", "X-Version-Code": code, "X-Version-Name": "0.1.7",
+    })
+
+
+def test_actualizacion_flujo(cliente_apk):
+    import hashlib
+
+    assert cliente_apk.get("/app/version").status_code == 404
+    apk = b"PK\x03\x04" + b"x" * 5000
+    # El token de la app no sirve para subir, y el de subida no sirve para leer
+    assert subir(cliente_apk, apk, token="token-de-prueba").status_code == 401
+    assert cliente_apk.get("/app/version", headers={"Authorization": f"Bearer {SUBIDA}"}).status_code == 401
+    assert subir(cliente_apk, b"no es apk").status_code == 400
+    r = subir(cliente_apk, apk)
+    assert r.status_code == 200, r.text
+    v = cliente_apk.get("/app/version").json()
+    assert v == {"version_code": 7, "version_name": "0.1.7",
+                 "sha256": hashlib.sha256(apk).hexdigest(), "tamano": len(apk)}
+    b = cliente_apk.get("/app/apk")
+    assert b.content == apk
+    assert b.headers["content-type"] == "application/vnd.android.package-archive"

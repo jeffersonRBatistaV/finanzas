@@ -30,6 +30,15 @@ class Preferencias(context: Context) {
         _estadoSync.value = texto
     }
 
+    /** Última versión de la app de la que ya se avisó, para no repetir la notificación. */
+    var versionAvisada: Int
+        get() = sp.getInt("version_avisada", 0)
+        set(v) = sp.edit().putInt("version_avisada", v).apply()
+
+    var ultimaRevisionVersion: Long
+        get() = sp.getLong("ultima_revision_version", 0)
+        set(v) = sp.edit().putLong("ultima_revision_version", v).apply()
+
     val configurado: Boolean get() = servidor.startsWith("https://") && token.isNotEmpty()
 
     /** Últimas notificaciones de PayPal vistas, para revisar el formato si el parser falla. */

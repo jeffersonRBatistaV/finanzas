@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Para instalar las actualizaciones que baja del servidor (siempre con confirmación). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <!-- Para comprobar si la app de PayPal está instalada (Android 11+). -->
     <queries>
@@ -46,6 +48,16 @@
                 android:name="android.service.notification.default_filter_types"
                 android:value="conversations|alerting|ongoing|silent" />
         </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.archivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/rutas_archivos" />
+        </provider>
 
         <receiver android:name=".notif.ReceptorRecordatorio" android:exported="false" />
 

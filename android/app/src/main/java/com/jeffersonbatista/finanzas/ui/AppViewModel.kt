@@ -86,6 +86,44 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repo.aportarAhorro(monto, fecha); cambioLocal()
     }
 
+    val actualizador = app.actualizador
+    private val _nuevaVersion = MutableStateFlow<com.jeffersonbatista.finanzas.data.remote.InfoVersion?>(null)
+    val nuevaVersion: StateFlow<com.jeffersonbatista.finanzas.data.remote.InfoVersion?> = _nuevaVersion.asStateFlow()
+    private val _actualizando = MutableStateFlow(false)
+    val actualizando: StateFlow<Boolean> = _actualizando.asStateFlow()
+
+    fun buscarActualizacion(instalarSiHay: Boolean = false) = viewModelScope.launch {
+        if (!prefs.configurado) {
+            _mensaje.value = "Configura el servidor y el token primero."
+            return@launch
+        }
+        try {
+            val v = actualizador.disponible()
+            _nuevaVersion.value = v
+            if (v == null) _mensaje.value = "Tienes la última versión (${actualizador.nombreActual})"
+            else if (instalarSiHay) instalarActualizacion()
+        } catch (e: Exception) {
+            _mensaje.value = "No se pudo buscar la actualización: ${e.message}"
+        }
+    }
+
+    fun instalarActualizacion() = viewModelScope.launch {
+        val v = _nuevaVersion.value ?: return@launch
+        if (!actualizador.puedeInstalar()) {
+            _mensaje.value = "Permite \"Instalar apps desconocidas\" para Finanzas y vuelve a tocar Instalar."
+            actualizador.pedirPermisoInstalar()
+            return@launch
+        }
+        _actualizando.value = true
+        try {
+            actualizador.instalar(v)
+        } catch (e: Exception) {
+            _mensaje.value = "No se pudo bajar la actualización: ${e.message}"
+        } finally {
+            _actualizando.value = false
+        }
+    }
+
     fun guardarServidor(url: String, token: String) {
         prefs.servidor = url
         if (token.isNotBlank()) prefs.token = token

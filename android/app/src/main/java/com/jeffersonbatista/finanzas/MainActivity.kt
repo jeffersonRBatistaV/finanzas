@@ -118,7 +118,15 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
         mensaje?.let { snack.showSnackbar(it); vm.mensajeVisto() }
     }
     LaunchedEffect(pedido) {
-        pedido?.let { ir(it); destinoPedido.value = null }
+        pedido?.let {
+            if (it == com.jeffersonbatista.finanzas.actualizacion.Actualizador.DESTINO) {
+                ir("ajustes")
+                vm.buscarActualizacion(instalarSiHay = true)
+            } else {
+                ir(it)
+            }
+            destinoPedido.value = null
+        }
     }
 
     Scaffold(

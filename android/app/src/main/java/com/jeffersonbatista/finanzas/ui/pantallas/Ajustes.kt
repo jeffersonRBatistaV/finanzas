@@ -75,6 +75,21 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
             }
         }
 
+        Tarjeta("App") {
+            val nueva by vm.nuevaVersion.collectAsStateWithLifecycle()
+            val bajando by vm.actualizando.collectAsStateWithLifecycle()
+            Text("Versión instalada: ${vm.actualizador.nombreActual}", style = MaterialTheme.typography.bodyMedium)
+            val v = nueva
+            if (v != null) {
+                Text("Disponible: ${v.versionName}", color = MaterialTheme.colorScheme.primary)
+                Button(onClick = { vm.instalarActualizacion() }, enabled = !bajando) {
+                    Text(if (bajando) "Bajando…" else "Instalar actualización")
+                }
+            } else {
+                OutlinedButton(onClick = { vm.buscarActualizacion() }) { Text("Buscar actualización") }
+            }
+        }
+
         Tarjeta("Topes por quincena") {
             Text("Toca una categoría para cambiar su tope.", style = MaterialTheme.typography.bodySmall)
             cats.forEach { c ->

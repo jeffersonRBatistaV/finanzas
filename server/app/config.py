@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     api_token_sha256: str = ""
     zona_horaria: str = "America/Santo_Domingo"
 
+    # Actualizaciones de la app: carpeta del APK y hash del token que usa GitHub Actions para subirlo
+    apk_dir: str = "data/apk"
+    subida_token_sha256: str = ""
+
     gmail_client_secret: str = "secrets/client_secret.json"
     gmail_token: str = "secrets/token.json"
     gmail_desde: str = "2026/12/01"
