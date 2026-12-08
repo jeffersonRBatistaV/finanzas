@@ -29,6 +29,7 @@ object Canales {
     const val RECORDATORIOS = "recordatorios"
     const val SIN_CATEGORIA = "sin_categoria"
     const val ACTUALIZACIONES = "actualizaciones"
+    const val RESUMENES = "resumenes"
 
     fun crear(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -42,6 +43,7 @@ object Canales {
                 NotificationChannel(TOPE_AVISO, "Tope al 80%", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(RECORDATORIOS, "Recordatorios de pagos", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(SIN_CATEGORIA, "Gastos sin categoría", NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(RESUMENES, "Resúmenes de quincena y semana", NotificationManager.IMPORTANCE_DEFAULT),
                 NotificationChannel(ACTUALIZACIONES, "Actualizaciones de la app", NotificationManager.IMPORTANCE_DEFAULT),
             ),
         )

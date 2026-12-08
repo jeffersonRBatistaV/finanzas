@@ -31,6 +31,8 @@ data class Recurrente(
     val ultima: LocalDate,
     val proxima: LocalDate,
     val categoriaId: String?,
+    /** Último cobro si subió más de 5 % sobre el habitual; null si no. */
+    val subioA: Long? = null,
 )
 
 data class Comercio(val nombre: String, val total: Long, val veces: Int)
@@ -123,7 +125,13 @@ object Analisis {
                 if (ChronoUnit.DAYS.between(ultima, hoy) > 70) return@mapNotNull null
                 var proxima = ultima.plusMonths(1)
                 while (proxima.isBefore(hoy)) proxima = proxima.plusMonths(1)
-                Recurrente(parecidos.last().comercio, tipico, parecidos.size, ultima, proxima, parecidos.last().categoriaId)
+                val ultimoMonto = Calculos.enPesosDop(parecidos.last(), tasa)
+                val previos = parecidos.dropLast(1).map { Calculos.enPesosDop(it, tasa) }.sorted()
+                val habitual = if (previos.isNotEmpty()) previos[previos.size / 2] else tipico
+                Recurrente(
+                    parecidos.last().comercio, habitual, parecidos.size, ultima, proxima, parecidos.last().categoriaId,
+                    subioA = ultimoMonto.takeIf { it > habitual * 105 / 100 },
+                )
             }
             .sortedByDescending { it.montoTipico }
 
@@ -154,6 +162,9 @@ object Analisis {
         }
         cambios.firstOrNull { it.anterior > 0 && it.diferencia < 0 && -it.diferencia * 4 >= it.anterior }?.let {
             h += Hallazgo("${it.categoria.nombre} baja ${pesos(-it.diferencia, compacto = true)} frente a la quincena pasada.", Tono.BUENO)
+        }
+        recurrentes.filter { it.subioA != null }.forEach {
+            h += Hallazgo("${it.comercio} subió de ${pesos(it.montoTipico, compacto = true)} a ${pesos(it.subioA!!, compacto = true)}.", Tono.ALERTA)
         }
         recurrentes.filter { !it.proxima.isAfter(hoy.plusDays(3)) }.forEach {
             h += Hallazgo("${it.comercio} cobra ~${pesos(it.montoTipico, compacto = true)} el ${it.proxima.dayOfMonth}.", Tono.NEUTRO)

@@ -48,6 +48,17 @@ class Preferencias(context: Context) {
         get() = sp.getBoolean("bloqueo", false)
         set(v) = sp.edit().putBoolean("bloqueo", v).apply()
 
+    /** Avisos que se mandan una sola vez (resúmenes de quincena y de semana). */
+    fun yaAvisado(clave: String): Boolean = sp.getStringSet("avisados", emptySet())!!.contains(clave)
+
+    fun marcarAvisado(clave: String) {
+        val previos = sp.getStringSet("avisados", emptySet())!!.toMutableSet()
+        previos += clave
+        // Solo hacen falta los recientes
+        val recortado = if (previos.size > 60) previos.sorted().takeLast(60).toSet() else previos
+        sp.edit().putStringSet("avisados", recortado).apply()
+    }
+
     val configurado: Boolean get() = servidor.startsWith("https://") && token.isNotEmpty()
 
     /** Últimas notificaciones de PayPal vistas, para revisar el formato si el parser falla. */

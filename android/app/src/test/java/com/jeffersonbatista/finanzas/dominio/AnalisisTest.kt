@@ -98,3 +98,39 @@ class ExportarTest {
         assertEquals("RD$50.00", pesos(5000))
     }
 }
+
+class ResumenesYSubidasTest {
+    private fun d(s: String) = LocalDate.parse(s)
+    private fun g(id: String, monto: Long, fecha: String, comercio: String, cat: String = "otros") =
+        Transaccion(id = id, tipo = "gasto", montoCentavos = monto, fecha = fecha, comercio = comercio, categoriaId = cat)
+
+    @Test fun detectaSubidaDePrecio() {
+        val txs = listOf(
+            g("1", 50_000, "2026-09-05", "SPOTIFY"),
+            g("2", 50_000, "2026-10-05", "SPOTIFY"),
+            g("3", 56_000, "2026-11-05", "SPOTIFY"),
+        )
+        val r = Analisis.recurrentes(txs, 62.0, d("2026-11-20"))
+        assertEquals(1, r.size)
+        assertEquals(50_000L, r[0].montoTipico)
+        assertEquals(56_000L, r[0].subioA)
+    }
+
+    @Test fun textoDeCierreDeQuincena() {
+        val q = Quincena.de(d("2026-12-07"))
+        val txs = listOf(g("1", 1_000_000, "2026-12-01", "X", "comida"), g("2", 500_000, "2026-11-20", "Y", "comida"))
+        val (titulo, texto) = com.jeffersonbatista.finanzas.notif.Resumenes.textoCierre(
+            q, txs, mapOf("comida" to "Comida"), Presupuesto(ingreso30 = 2_000_000, apartado30 = 500_000),
+        )
+        assertEquals("Quincena cerrada: te sobraron RD$5,000", titulo)
+        assertTrue(texto, texto.startsWith("Gastaste RD$10,000 de RD$15,000 (66%)."))
+        assertTrue(texto, texto.contains("RD$5,000 más que la anterior"))
+        assertTrue(texto, texto.contains("Donde más: Comida"))
+    }
+
+    @Test fun textoDeLaSemana() {
+        val txs = listOf(g("1", 30_000, "2026-12-06", "A", "comida"), g("2", 10_000, "2026-11-20", "B", "comida"))
+        val (titulo, _) = com.jeffersonbatista.finanzas.notif.Resumenes.textoSemana(d("2026-12-06"), txs, emptyMap(), Presupuesto())
+        assertEquals("Tu semana: RD$300 en 1 gasto(s)", titulo)
+    }
+}

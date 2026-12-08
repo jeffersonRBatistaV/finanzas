@@ -26,6 +26,10 @@ class TrabajoSync(context: Context, params: WorkerParameters) : CoroutineWorker(
             app.alertas.revisarNuevas(silencioso = primera)
             com.jeffersonbatista.finanzas.widget.WidgetFinanzas.actualizar(app)
             try {
+                com.jeffersonbatista.finanzas.notif.Resumenes.revisar(app)
+            } catch (_: Exception) {
+            }
+            try {
                 app.actualizador.revisarYAvisar()
             } catch (_: Exception) {
                 // Revisar versiones nunca debe hacer fallar la sincronización

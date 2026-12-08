@@ -26,10 +26,10 @@ object Recordatorios {
         for ((i, h) in listOf(MANANA, TARDE).withIndex()) {
             add(Recordatorio("internet-$i", 4, h, "Pagar internet", "Hoy toca pagar el internet (RD$1,500)."))
             add(Recordatorio("tarjeta-preparar-$i", 20, h, "Preparar pago de la tarjeta", "Separa el pago de la tarjeta de crédito."))
-            add(Recordatorio("tarjeta-limite-$i", 24, h, "Fecha límite de la tarjeta", "Hoy vence el pago de la tarjeta. Regístralo en la app."))
+            add(Recordatorio("tarjeta-limite-$i", 24, h, "Fecha límite de la tarjeta", "Hoy vence el pago de la tarjeta."))
         }
         add(Recordatorio("cobro-15", 15, TARDE, "Cobro del 15", "Separa el pago de la tarjeta y el ahorro."))
-        add(Recordatorio("ahorro-16", 16, TARDE, "Confirmar ahorro", "¿Ya separaste el ahorro del mes? Anota el aporte."))
+        add(Recordatorio("ahorro-16", 16, TARDE, "Ahorro del mes", "La app anotó tu aporte al ahorro. Si este mes no lo hiciste, bórralo en Plan."))
         add(Recordatorio("cobro-30", 30, TARDE, "Cobro del 30", "Separa el dinero de los gastos y revisa la quincena."))
         add(Recordatorio("revision-mes", ULTIMO, TARDE, "Revisión mensual", "Revisa los gastos del mes por categoría."))
     }
