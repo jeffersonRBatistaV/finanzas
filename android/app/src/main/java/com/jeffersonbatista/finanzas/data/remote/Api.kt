@@ -1,0 +1,90 @@
+package com.jeffersonbatista.finanzas.data.remote
+
+import com.jeffersonbatista.finanzas.data.local.AporteAhorro
+import com.jeffersonbatista.finanzas.data.local.Categoria
+import com.jeffersonbatista.finanzas.data.local.ConfigValor
+import com.jeffersonbatista.finanzas.data.local.CorteTarjeta
+import com.jeffersonbatista.finanzas.data.local.Regla
+import com.jeffersonbatista.finanzas.data.local.Transaccion
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+class ErrorApi(mensaje: String, val codigo: Int = 0) : IOException(mensaje)
+
+@Serializable
+data class CambiosServidor(
+    val categorias: List<Categoria> = emptyList(),
+    val reglas: List<Regla> = emptyList(),
+    val transacciones: List<Transaccion> = emptyList(),
+    @kotlinx.serialization.SerialName("cortes_tarjeta") val cortes: List<CorteTarjeta> = emptyList(),
+    @kotlinx.serialization.SerialName("aportes_ahorro") val aportes: List<AporteAhorro> = emptyList(),
+    val config: List<ConfigValor> = emptyList(),
+)
+
+@Serializable
+data class RespuestaBajada(val ahora: Long, val cambios: CambiosServidor)
+
+@Serializable
+data class RespuestaSubida(val ahora: Long, val resultados: Map<String, List<JsonObject>> = emptyMap())
+
+/** Cliente HTTP mínimo para el servidor. Solo HTTPS y con token. */
+class Api(private val base: () -> String, private val token: () -> String) {
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    private val tipoJson = "application/json".toMediaType()
+
+    private fun peticion(ruta: String): Request.Builder {
+        val url = base()
+        if (!url.startsWith("https://")) throw ErrorApi("El servidor debe usar https://")
+        return Request.Builder().url(url + ruta).header("Authorization", "Bearer ${token()}")
+    }
+
+    private suspend fun ejecutar(req: Request): String = withContext(Dispatchers.IO) {
+        http.newCall(req).execute().use { r ->
+            val cuerpo = r.body?.string().orEmpty()
+            if (!r.isSuccessful) {
+                val msg = when (r.code) {
+                    401 -> "Token inválido"
+                    503 -> "El servidor no tiene token configurado"
+                    else -> "Error ${r.code} del servidor"
+                }
+                throw ErrorApi(msg, r.code)
+            }
+            cuerpo
+        }
+    }
+
+    suspend fun salud(): Boolean {
+        val txt = ejecutar(peticion("/salud").get().build())
+        return JSON.parseToJsonElement(txt).jsonObject["ok"]?.toString() == "true"
+    }
+
+    suspend fun bajar(desde: Long): RespuestaBajada =
+        JSON.decodeFromString(ejecutar(peticion("/sync?desde=$desde").get().build()))
+
+    suspend fun subir(cambios: CambiosServidor): RespuestaSubida {
+        val cuerpo = """{"cambios":${JSON.encodeToString(CambiosServidor.serializer(), cambios)}}"""
+        return JSON.decodeFromString(ejecutar(peticion("/sync").post(cuerpo.toRequestBody(tipoJson)).build()))
+    }
+
+    companion object {
+        val JSON = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = true
+            encodeDefaults = true
+        }
+    }
+}

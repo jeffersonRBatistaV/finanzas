@@ -1,0 +1,179 @@
+package com.jeffersonbatista.finanzas.ui.pantallas
+
+import android.app.AlarmManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jeffersonbatista.finanzas.data.local.Categoria
+import com.jeffersonbatista.finanzas.dominio.Presupuesto
+import com.jeffersonbatista.finanzas.dominio.aCentavos
+import com.jeffersonbatista.finanzas.dominio.centavosEnPesos
+import com.jeffersonbatista.finanzas.dominio.pesos
+import com.jeffersonbatista.finanzas.notif.puedeNotificar
+import com.jeffersonbatista.finanzas.ui.AppViewModel
+
+@Composable
+fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotificaciones: () -> Unit) {
+    val context = LocalContext.current
+    val cats by vm.categorias.collectAsStateWithLifecycle()
+    val config by vm.config.collectAsStateWithLifecycle()
+    val estado by vm.prefs.estadoSync.collectAsStateWithLifecycle()
+    var url by remember { mutableStateOf(vm.prefs.servidor) }
+    var token by remember { mutableStateOf("") }
+    var editandoCat by remember { mutableStateOf<Categoria?>(null) }
+    var editandoClave by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Tarjeta("Servidor") {
+            OutlinedTextField(url, { url = it }, label = { Text("Dirección (https://...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                token, { token = it },
+                label = { Text(if (vm.prefs.token.isEmpty()) "Token" else "Token (guardado; escribe uno nuevo para cambiarlo)") },
+                singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+            )
+            Text(estado, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { vm.guardarServidor(url, token); token = "" }) { Text("Guardar y sincronizar") }
+                OutlinedButton(onClick = { vm.sincronizarAhora() }) { Text("Sincronizar") }
+            }
+        }
+
+        Tarjeta("Topes por quincena") {
+            Text("Toca una categoría para cambiar su tope.", style = MaterialTheme.typography.bodySmall)
+            cats.forEach { c ->
+                Row(Modifier.fillMaxWidth().clickable { editandoCat = c }.padding(vertical = 6.dp)) {
+                    Text(c.nombre, Modifier.weight(1f))
+                    Text(c.topeCentavos?.let { pesos(it, compacto = true) } ?: "Sin tope", color = MaterialTheme.colorScheme.primary)
+                }
+            }
+        }
+
+        Tarjeta("Presupuesto") {
+            Presupuesto.CLAVES.forEach { (clave, nombre) ->
+                Row(Modifier.fillMaxWidth().clickable { editandoClave = clave }.padding(vertical = 6.dp)) {
+                    Text(nombre, Modifier.weight(1f))
+                    val v = config[clave]
+                    Text(
+                        when {
+                            v == null -> "—"
+                            clave == "tasa_usd_dop" -> v
+                            else -> aCentavos(v)?.let { pesos(it, compacto = true) } ?: v
+                        },
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
+
+        Tarjeta("Permisos") {
+            Permiso("Notificaciones (alertas y recordatorios)", puedeNotificar(context)) { pedirPermisoNotificaciones() }
+            Permiso(
+                "Leer notificaciones de PayPal",
+                NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName),
+            ) { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+            Permiso("Alarmas exactas (recordatorios a la hora)", alarmasExactas(context)) {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                }
+            }
+        }
+
+        Tarjeta("Notificaciones de PayPal recientes") {
+            val registro = remember { vm.prefs.registroNotificaciones() }
+            if (registro.isEmpty()) {
+                Text("Aún no se ha leído ninguna.", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Text("✓ registrada · ✗ no se entendió el formato", style = MaterialTheme.typography.bodySmall)
+                registro.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            }
+        }
+    }
+
+    editandoCat?.let { c ->
+        DialogoValor(
+            "Tope de ${c.nombre}", centavosEnPesos(c.topeCentavos), "Vacío = sin tope",
+            cerrar = { editandoCat = null },
+        ) { texto ->
+            val tope = if (texto.isBlank()) null else aCentavos(texto) ?: return@DialogoValor false
+            vm.guardarCategoria(c.copy(topeCentavos = tope)); true
+        }
+    }
+    editandoClave?.let { clave ->
+        DialogoValor(
+            Presupuesto.CLAVES[clave] ?: clave, config[clave].orEmpty(), null,
+            cerrar = { editandoClave = null },
+        ) { texto ->
+            if (texto.replace(",", "").toDoubleOrNull() == null) return@DialogoValor false
+            vm.guardarConfig(clave, texto.replace(",", "")); true
+        }
+    }
+}
+
+private fun alarmasExactas(context: Context): Boolean =
+    Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+
+@Composable
+private fun Permiso(nombre: String, concedido: Boolean, pedir: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(nombre, Modifier.weight(1f))
+        if (concedido) Text("Activo", color = MaterialTheme.colorScheme.primary)
+        else TextButton(onClick = pedir) { Text("Activar") }
+    }
+}
+
+@Composable
+private fun DialogoValor(titulo: String, inicial: String, ayuda: String?, cerrar: () -> Unit, guardar: (String) -> Boolean) {
+    var texto by remember { mutableStateOf(inicial) }
+    var error by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = cerrar,
+        title = { Text(titulo) },
+        text = {
+            OutlinedTextField(
+                texto, { texto = it; error = false },
+                singleLine = true, isError = error,
+                supportingText = { Text(if (error) "Número no válido" else ayuda.orEmpty()) },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            )
+        },
+        confirmButton = { TextButton(onClick = { if (guardar(texto.trim())) cerrar() else error = true }) { Text("Guardar") } },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
+}

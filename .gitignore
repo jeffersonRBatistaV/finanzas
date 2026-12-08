@@ -16,7 +16,7 @@ secrets/
 *.db-*
 *.sqlite
 *.sqlite3
-data/
+server/data/
 respaldos/
 
 # ---- Documentos personales (presupuesto real) ----
@@ -50,3 +50,6 @@ captures/
 # ---- Sistema ----
 .DS_Store
 Thumbs.db
+
+# APK copiado por el flujo de compilación
+android/finanzas.apk

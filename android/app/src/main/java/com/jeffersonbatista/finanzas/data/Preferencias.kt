@@ -1,0 +1,44 @@
+package com.jeffersonbatista.finanzas.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Ajustes del celular. El token queda en el almacenamiento privado de la app. */
+class Preferencias(context: Context) {
+    private val sp = context.getSharedPreferences("finanzas", Context.MODE_PRIVATE)
+
+    var servidor: String
+        get() = sp.getString("servidor", "https://finanzas.jeffersonbatista.lat").orEmpty()
+        set(v) = sp.edit().putString("servidor", v.trim().trimEnd('/')).apply()
+
+    var token: String
+        get() = sp.getString("token", "").orEmpty()
+        set(v) = sp.edit().putString("token", v.trim()).apply()
+
+    /** Marca de tiempo del servidor de la última bajada completa. */
+    var ultimaSync: Long
+        get() = sp.getLong("ultima_sync", 0)
+        set(v) = sp.edit().putLong("ultima_sync", v).apply()
+
+    private val _estadoSync = MutableStateFlow(sp.getString("estado_sync", "Sin sincronizar").orEmpty())
+    val estadoSync: StateFlow<String> = _estadoSync.asStateFlow()
+
+    fun ponerEstadoSync(texto: String) {
+        sp.edit().putString("estado_sync", texto).apply()
+        _estadoSync.value = texto
+    }
+
+    val configurado: Boolean get() = servidor.startsWith("https://") && token.isNotEmpty()
+
+    /** Últimas notificaciones de PayPal vistas, para revisar el formato si el parser falla. */
+    fun registrarNotificacion(texto: String, entendida: Boolean) {
+        val previas = registroNotificaciones().take(14)
+        val linea = (if (entendida) "✓ " else "✗ ") + texto.replace('\n', ' ').take(200)
+        sp.edit().putString("registro_paypal", (listOf(linea) + previas).joinToString("\n")).apply()
+    }
+
+    fun registroNotificaciones(): List<String> =
+        sp.getString("registro_paypal", "").orEmpty().lines().filter { it.isNotBlank() }
+}

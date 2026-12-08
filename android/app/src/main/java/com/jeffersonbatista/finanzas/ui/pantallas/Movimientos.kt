@@ -1,0 +1,185 @@
+package com.jeffersonbatista.finanzas.ui.pantallas
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jeffersonbatista.finanzas.data.local.Categoria
+import com.jeffersonbatista.finanzas.data.local.Transaccion
+import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
+import com.jeffersonbatista.finanzas.dominio.pesos
+import com.jeffersonbatista.finanzas.ui.AppViewModel
+import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
+import java.time.LocalDate
+
+private val NOMBRE_TIPO = mapOf(
+    "gasto" to "Gasto",
+    "reembolso" to "Reembolso",
+    "pago_tarjeta" to "Pago a la tarjeta",
+    "consumo_credito" to "Consumo con tarjeta de crédito (no suma)",
+)
+private val NOMBRE_FUENTE = mapOf(
+    "popular" to "Banco Popular",
+    "paypal_correo" to "Recibo de PayPal",
+    "paypal_notif" to "Notificación de PayPal",
+    "manual" to "Anotado a mano",
+)
+
+@Composable
+fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
+    val q by vm.quincena.collectAsStateWithLifecycle()
+    val txs by vm.movimientos.collectAsStateWithLifecycle()
+    val cats by vm.categorias.collectAsStateWithLifecycle()
+    val nombres = cats.associate { it.id to it.nombre }
+    var abierta by remember { mutableStateOf<Transaccion?>(null) }
+
+    Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = vm::quincenaAnterior) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Quincena anterior") }
+            Text(
+                "${fechaCorta(q.inicio)} – ${fechaCorta(q.fin)}",
+                modifier = Modifier.weight(1f).clickable { vm.quincenaActual() },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            IconButton(onClick = vm::quincenaSiguiente) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Quincena siguiente") }
+        }
+        if (txs.isEmpty()) {
+            Text("No hay movimientos en esta quincena.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 88.dp)) {
+            txs.groupBy { it.fecha }.forEach { (fecha, delDia) ->
+                item(key = "f-$fecha") {
+                    Text(
+                        fechaLarga(LocalDate.parse(fecha)),
+                        Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                items(delDia, key = { it.id }) { t ->
+                    FilaMovimiento(t, nombres[t.categoriaId]) { abierta = t }
+                    HorizontalDivider(Modifier.padding(start = 16.dp))
+                }
+            }
+        }
+    }
+    abierta?.let { t -> DialogoMovimiento(t, cats, vm) { abierta = null } }
+}
+
+@Composable
+private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Unit) {
+    val sinCategoria = t.tipo == "gasto" && t.categoriaId == CATEGORIA_POR_DEFECTO && !t.categoriaManual
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = alTocar).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                t.comercio.ifBlank { NOMBRE_TIPO[t.tipo] ?: t.tipo },
+                style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                when {
+                    sinCategoria -> "¿Categoría? Toca para elegir"
+                    t.tipo == "gasto" -> categoria ?: "Otros"
+                    else -> NOMBRE_TIPO[t.tipo] ?: t.tipo
+                } + if (t.pendiente) " · sin sincronizar" else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (sinCategoria) ColoresNivel.aviso else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        val signo = if (t.tipo == "reembolso") "+" else ""
+        Text(
+            signo + pesos(t.montoCentavos, t.moneda),
+            style = MaterialTheme.typography.bodyLarge,
+            color = when (t.tipo) {
+                "reembolso" -> ColoresNivel.ok
+                "consumo_credito" -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.onSurface
+            },
+        )
+    }
+}
+
+@Composable
+private fun DialogoMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppViewModel, cerrar: () -> Unit) {
+    var nota by remember { mutableStateOf(t.nota) }
+    var confirmarBorrado by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = cerrar,
+        title = { Text(t.comercio.ifBlank { NOMBRE_TIPO[t.tipo] ?: "" }) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Fila("Monto", pesos(t.montoCentavos, t.moneda), destacado = true)
+                Fila("Fecha", fechaCorta(LocalDate.parse(t.fecha)))
+                Fila("Origen", NOMBRE_FUENTE[t.fuente] ?: t.fuente)
+                if (t.alias.isNotBlank()) Fila("También aparece como", t.alias)
+                if (t.tipo == "gasto" || t.tipo == "reembolso") {
+                    Text("Categoría", style = MaterialTheme.typography.labelLarge)
+                    SelectorCategoria(cats, t.categoriaId) { vm.cambiarCategoria(t, it); cerrar() }
+                }
+                OutlinedTextField(nota, { nota = it }, label = { Text("Nota") }, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { if (nota != t.nota) vm.editarNota(t, nota); cerrar() }) { Text("Listo") }
+        },
+        dismissButton = {
+            TextButton(onClick = { confirmarBorrado = true }) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
+        },
+    )
+    if (confirmarBorrado) {
+        AlertDialog(
+            onDismissRequest = { confirmarBorrado = false },
+            title = { Text("¿Borrar este movimiento?") },
+            text = { Text("Dejará de contar en los topes. Si vino del banco, no se volverá a leer.") },
+            confirmButton = { TextButton(onClick = { vm.borrar(t); confirmarBorrado = false; cerrar() }) { Text("Borrar") } },
+            dismissButton = { TextButton(onClick = { confirmarBorrado = false }) { Text("Cancelar") } },
+        )
+    }
+}
+
+@Composable
+fun SelectorCategoria(cats: List<Categoria>, actual: String?, alElegir: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        cats.forEach { c ->
+            if (c.id == actual) {
+                FilterChip(selected = true, onClick = { alElegir(c.id) }, label = { Text(c.nombre) })
+            } else {
+                SuggestionChip(onClick = { alElegir(c.id) }, label = { Text(c.nombre) })
+            }
+        }
+    }
+}

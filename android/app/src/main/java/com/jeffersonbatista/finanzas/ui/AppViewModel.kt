@@ -1,0 +1,109 @@
+package com.jeffersonbatista.finanzas.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.jeffersonbatista.finanzas.FinanzasApp
+import com.jeffersonbatista.finanzas.data.local.Categoria
+import com.jeffersonbatista.finanzas.data.local.Transaccion
+import com.jeffersonbatista.finanzas.dominio.Calculos
+import com.jeffersonbatista.finanzas.dominio.Presupuesto
+import com.jeffersonbatista.finanzas.dominio.Quincena
+import com.jeffersonbatista.finanzas.dominio.ResumenPanel
+import com.jeffersonbatista.finanzas.sync.Sincronizacion
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class AppViewModel(application: Application) : AndroidViewModel(application) {
+    private val app = application as FinanzasApp
+    private val repo = app.repo
+    val prefs = app.prefs
+
+    private val _quincena = MutableStateFlow(Quincena.de(LocalDate.now()))
+    val quincena: StateFlow<Quincena> = _quincena.asStateFlow()
+
+    private val _mensaje = MutableStateFlow<String?>(null)
+    val mensaje: StateFlow<String?> = _mensaje.asStateFlow()
+
+    private fun <T> kotlinx.coroutines.flow.Flow<T>.estado(inicial: T) =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), inicial)
+
+    val categorias = repo.categorias.estado(emptyList())
+    val config = repo.config.estado(emptyMap())
+    val presupuesto = repo.presupuesto.estado(Presupuesto())
+    val cortes = repo.cortes.estado(emptyList())
+    val aportes = repo.aportes.estado(emptyList())
+    val movimientos = _quincena.flatMapLatest { repo.transaccionesDe(it) }.estado(emptyList())
+
+    val resumen: StateFlow<ResumenPanel?> = combine(
+        combine(repo.categorias, repo.transacciones, repo.cortes) { c, t, k -> Triple(c, t, k) },
+        repo.aportes, repo.presupuesto, _quincena,
+    ) { (cats, txs, cortes), aportes, p, q ->
+        Calculos.resumen(LocalDate.now(), cats, txs, cortes, aportes, p, q)
+    }.estado(null)
+
+    fun quincenaAnterior() { _quincena.value = _quincena.value.anterior() }
+    fun quincenaSiguiente() { _quincena.value = _quincena.value.siguiente() }
+    fun quincenaActual() { _quincena.value = Quincena.de(LocalDate.now()) }
+    fun mensajeVisto() { _mensaje.value = null }
+
+    private fun cambioLocal() {
+        Sincronizacion.pronto(app)
+    }
+
+    fun anotar(tipo: String, monto: Long, fecha: LocalDate, comercio: String, categoriaId: String?, nota: String) =
+        viewModelScope.launch {
+            val r = repo.anotar(tipo, monto, fecha, comercio, categoriaId, nota)
+            app.alertas.revisarNuevas()
+            if (r.duplicado) _mensaje.value = "Parece el mismo gasto que uno ya registrado: no se cuenta dos veces."
+            cambioLocal()
+        }
+
+    fun cambiarCategoria(t: Transaccion, categoriaId: String) = viewModelScope.launch {
+        repo.cambiarCategoria(t, categoriaId); cambioLocal()
+    }
+
+    fun editarNota(t: Transaccion, nota: String) = viewModelScope.launch { repo.editar(t.copy(nota = nota)); cambioLocal() }
+
+    fun borrar(t: Transaccion) = viewModelScope.launch { repo.borrar(t); cambioLocal() }
+
+    fun guardarCategoria(c: Categoria) = viewModelScope.launch { repo.guardarCategoria(c); cambioLocal() }
+
+    fun guardarConfig(clave: String, valor: String) = viewModelScope.launch {
+        repo.guardarConfig(clave, valor); cambioLocal()
+    }
+
+    fun aportarAhorro(monto: Long, fecha: LocalDate) = viewModelScope.launch {
+        repo.aportarAhorro(monto, fecha); cambioLocal()
+    }
+
+    fun guardarServidor(url: String, token: String) {
+        prefs.servidor = url
+        if (token.isNotBlank()) prefs.token = token
+        sincronizarAhora()
+    }
+
+    fun sincronizarAhora() = viewModelScope.launch {
+        if (!prefs.configurado) {
+            _mensaje.value = "Configura la dirección (https://) y el token en Ajustes."
+            return@launch
+        }
+        _mensaje.value = try {
+            val primera = repo.sincronizar()
+            app.alertas.revisarNuevas(silencioso = primera)
+            "Sincronizado"
+        } catch (e: Exception) {
+            prefs.ponerEstadoSync("Error: ${e.message}")
+            "No se pudo sincronizar: ${e.message}"
+        }
+    }
+}

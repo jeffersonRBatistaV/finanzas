@@ -150,3 +150,27 @@ class TestSync:
         }}).json()
         assert r["resultados"]["aportes_ahorro"][0]["ok"]
         assert "error" in r["resultados"]["inventada"][0]
+
+
+def test_banco_despues_de_notificacion_usd_queda_como_original(cliente):
+    notif = cliente.post("/transacciones", json={
+        "tipo": "gasto", "monto_centavos": 530, "moneda": "USD", "fecha": "2026-12-07",
+        "comercio": "Hangzhou DeepSeek", "fuente": "paypal_notif",
+    }).json()
+    cliente.patch(f"/transacciones/{notif['id']}", json={"categoria_id": "digitales",
+                                                         "aprender": False})
+    from datetime import date
+
+    from app.api.deps import _conexiones
+    from app.dominio.registro import Alta, registrar
+
+    con = next(iter(_conexiones.values()))
+    banco = registrar(con, Alta(tipo="gasto", monto_centavos=34319, moneda="DOP",
+                                fecha=date(2026, 12, 7), comercio="PAYPAL DEEPSEERWEA",
+                                fuente="popular", id_externo="gmail:y"))
+    assert banco.duplicado_de is None
+    filas = cliente.get("/transacciones").json()
+    assert [f["id"] for f in filas] == [banco.id]
+    assert filas[0]["categoria_id"] == "digitales"
+    todas = cliente.get("/transacciones", params={"incluir_duplicados": True}).json()
+    assert next(f for f in todas if f["id"] == notif["id"])["duplicado_de"] == banco.id

@@ -9,9 +9,9 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import date
 
-from app.db import ahora_ms, nuevo_id, transaccion
+from app.db import ahora_ms, leer_config, nuevo_id, transaccion
 from app.dominio.categorizar import cargar_reglas, categorizar
-from app.dominio.duplicados import DIAS_TOLERANCIA, Candidato, buscar_original
+from app.dominio.duplicados import DIAS_TOLERANCIA, Candidato, buscar_original, prioridad
 from app.parsers.comun import CorteTarjeta, Movimiento
 
 
@@ -53,9 +53,8 @@ def _candidatos_cercanos(con: sqlite3.Connection, alta: Alta) -> list[Candidato]
     filas = con.execute(
         "SELECT id, monto_centavos, moneda, fecha, comercio, alias, fuente FROM transacciones "
         "WHERE borrado = 0 AND duplicado_de IS NULL AND tipo IN ('gasto','consumo_credito') "
-        "AND monto_centavos = ? AND fecha BETWEEN date(?, ?) AND date(?, ?)",
+        "AND fecha BETWEEN date(?, ?) AND date(?, ?)",
         (
-            alta.monto_centavos,
             alta.fecha.isoformat(), f"-{DIAS_TOLERANCIA} day",
             alta.fecha.isoformat(), f"+{DIAS_TOLERANCIA} day",
         ),
@@ -95,13 +94,17 @@ def registrar(con: sqlite3.Connection, alta: Alta) -> ResultadoAlta:
             categoria = categorizar(alta.comercio, cargar_reglas(con), alias=alta.alias)
 
         duplicado_de = None
+        reemplaza: str | None = None  # registro previo que pasa a ser el duplicado
         if alta.tipo in ("gasto", "consumo_credito"):
-            original = buscar_original(
-                Candidato(id_, alta.monto_centavos, alta.moneda, alta.fecha, alta.comercio,
-                          alta.alias, alta.fuente),
-                _candidatos_cercanos(con, alta),
-            )
-            if original is not None:
+            nuevo = Candidato(id_, alta.monto_centavos, alta.moneda, alta.fecha, alta.comercio,
+                              alta.alias, alta.fuente)
+            tasa = float(leer_config(con)["tasa_usd_dop"])
+            original = buscar_original(nuevo, _candidatos_cercanos(con, alta), tasa)
+            if original is not None and prioridad(nuevo) < prioridad(original):
+                # Llega el aviso del banco (RD$) después de la notificación de PayPal (US$):
+                # el del banco queda como original.
+                reemplaza = original.id
+            elif original is not None:
                 duplicado_de = original.id
                 # El original toma el alias si no tenía, para mostrar ambos nombres.
                 if alta.alias or alta.comercio:
@@ -119,6 +122,28 @@ def registrar(con: sqlite3.Connection, alta: Alta) -> ResultadoAlta:
              alta.comercio, alta.alias, categoria, int(manual), alta.fuente, alta.id_externo,
              alta.tarjeta, duplicado_de, alta.nota, ahora_ms()),
         )
+        if reemplaza:
+            previo = con.execute(
+                "SELECT comercio, categoria_id, categoria_manual FROM transacciones WHERE id = ?",
+                (reemplaza,),
+            ).fetchone()
+            con.execute(
+                "UPDATE transacciones SET duplicado_de = ?, actualizado = ? "
+                "WHERE id = ? OR duplicado_de = ?",
+                (id_, ahora_ms(), reemplaza, reemplaza),
+            )
+            # Conserva la categoría que el usuario eligió en el registro anterior.
+            if previo["categoria_manual"]:
+                con.execute(
+                    "UPDATE transacciones SET categoria_id = ?, categoria_manual = 1 WHERE id = ?",
+                    (previo["categoria_id"], id_),
+                )
+                categoria = previo["categoria_id"]
+            con.execute(
+                "UPDATE transacciones SET alias = CASE WHEN alias = '' THEN ? ELSE alias END "
+                "WHERE id = ?",
+                (previo["comercio"], id_),
+            )
         return ResultadoAlta(id_, True, duplicado_de, categoria)
 
 

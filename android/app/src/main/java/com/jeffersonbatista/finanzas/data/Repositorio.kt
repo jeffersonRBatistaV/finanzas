@@ -1,0 +1,223 @@
+package com.jeffersonbatista.finanzas.data
+
+import com.jeffersonbatista.finanzas.data.local.AporteAhorro
+import com.jeffersonbatista.finanzas.data.local.BaseDatos
+import com.jeffersonbatista.finanzas.data.local.Categoria
+import com.jeffersonbatista.finanzas.data.local.ConfigValor
+import com.jeffersonbatista.finanzas.data.local.Transaccion
+import com.jeffersonbatista.finanzas.data.remote.Api
+import com.jeffersonbatista.finanzas.data.remote.CambiosServidor
+import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
+import com.jeffersonbatista.finanzas.dominio.Candidato
+import com.jeffersonbatista.finanzas.dominio.Duplicados
+import com.jeffersonbatista.finanzas.dominio.Presupuesto
+import com.jeffersonbatista.finanzas.dominio.Quincena
+import com.jeffersonbatista.finanzas.dominio.ReglaComercio
+import com.jeffersonbatista.finanzas.dominio.categorizar
+import com.jeffersonbatista.finanzas.dominio.normalizar
+import com.jeffersonbatista.finanzas.dominio.sinPasarela
+import androidx.room.withTransaction
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+/** Resultado de anotar un gasto: sirve para decidir alertas. */
+data class Anotado(val transaccion: Transaccion, val duplicado: Boolean)
+
+/**
+ * Punto único de acceso a los datos. Room es la fuente de verdad;
+ * el servidor se alcanza con [sincronizar].
+ */
+class Repositorio(
+    private val db: BaseDatos,
+    val prefs: Preferencias,
+    private val api: Api,
+) {
+    private val mutexSync = Mutex()
+
+    // ---------- Lectura ----------
+
+    val categorias: Flow<List<Categoria>> = db.categorias().observar()
+    val transacciones: Flow<List<Transaccion>> = db.transacciones().observarTodas()
+    val cortes = db.cortes().observar()
+    val aportes = db.aportes().observar()
+    val config: Flow<Map<String, String>> = db.config().observar().map { l -> l.associate { it.id to it.valor } }
+    val presupuesto: Flow<Presupuesto> = config.map { Presupuesto.desde(it) }
+
+    fun transaccionesDe(q: Quincena): Flow<List<Transaccion>> =
+        db.transacciones().observarEntre(q.inicio.toString(), q.fin.toString())
+
+    suspend fun presupuestoActual(): Presupuesto =
+        Presupuesto.desde(db.config().todas().associate { it.id to it.valor })
+
+    suspend fun asegurarSemilla() {
+        if (db.categorias().cuantas() == 0) {
+            db.categorias().guardar(Semilla.categorias)
+            db.reglas().guardar(Semilla.reglas)
+        }
+    }
+
+    // ---------- Escritura local ----------
+
+    private fun ahora() = System.currentTimeMillis()
+
+    suspend fun categoriaPara(comercio: String, alias: String = ""): String =
+        categorizar(comercio, db.reglas().todas().map { ReglaComercio(it.patron, it.categoriaId) }, alias)
+
+    /**
+     * Anota un gasto, reembolso o pago. Categoriza y busca duplicados como el servidor.
+     * [id] fijo hace la operación idempotente (útil para notificaciones repetidas).
+     */
+    suspend fun anotar(
+        tipo: String,
+        montoCentavos: Long,
+        fecha: LocalDate,
+        comercio: String,
+        categoriaId: String? = null,
+        nota: String = "",
+        moneda: String = "DOP",
+        fuente: String = "manual",
+        id: String = UUID.randomUUID().toString(),
+    ): Anotado {
+        db.transacciones().porId(id)?.let { return Anotado(it, it.duplicadoDe != null) }
+        val categoria = categoriaId ?: if (tipo == "pago_tarjeta") null else categoriaPara(comercio)
+        var duplicadoDe: String? = null
+        if (tipo == "gasto") {
+            val nuevo = Candidato(id, montoCentavos, moneda, fecha, comercio, "", fuente)
+            val cercanos = db.transacciones().candidatosEntre(
+                fecha.minusDays(Duplicados.DIAS_TOLERANCIA).toString(),
+                fecha.plusDays(Duplicados.DIAS_TOLERANCIA).toString(),
+            ).map { Candidato(it.id, it.montoCentavos, it.moneda, LocalDate.parse(it.fecha), it.comercio, it.alias, it.fuente) }
+            duplicadoDe = Duplicados.buscarOriginal(nuevo, cercanos, presupuestoActual().tasaUsdDop)?.id
+        }
+        val t = Transaccion(
+            id = id, tipo = tipo, montoCentavos = montoCentavos, moneda = moneda,
+            fecha = fecha.toString(), comercio = comercio.trim(), categoriaId = categoria,
+            categoriaManual = categoriaId != null, fuente = fuente, duplicadoDe = duplicadoDe,
+            nota = nota.trim(), actualizado = ahora(), pendiente = true,
+        )
+        db.transacciones().guardar(listOf(t))
+        return Anotado(t, duplicadoDe != null)
+    }
+
+    /** Cambia la categoría; las demás sin categoría del mismo comercio toman la misma. */
+    suspend fun cambiarCategoria(t: Transaccion, categoriaId: String) {
+        val clave = sinPasarela(normalizar(t.comercio))
+        val afectadas = db.transacciones().todas().filter {
+            it.id == t.id || (
+                clave.length >= 3 && !it.categoriaManual && it.categoriaId == CATEGORIA_POR_DEFECTO &&
+                    sinPasarela(normalizar(it.comercio)) == clave
+                )
+        }
+        db.transacciones().guardar(
+            afectadas.map { it.copy(categoriaId = categoriaId, categoriaManual = true, actualizado = ahora(), pendiente = true) },
+        )
+    }
+
+    suspend fun editar(t: Transaccion) =
+        db.transacciones().guardar(listOf(t.copy(actualizado = ahora(), pendiente = true)))
+
+    suspend fun borrar(t: Transaccion) = editar(t.copy(borrado = true))
+
+    suspend fun guardarCategoria(c: Categoria) =
+        db.categorias().guardar(listOf(c.copy(actualizado = ahora(), pendiente = true)))
+
+    suspend fun guardarConfig(clave: String, valor: String) =
+        db.config().guardar(listOf(ConfigValor(clave, valor, ahora(), pendiente = true)))
+
+    suspend fun aportarAhorro(montoCentavos: Long, fecha: LocalDate, nota: String = "") =
+        db.aportes().guardar(
+            listOf(AporteAhorro(UUID.randomUUID().toString(), fecha.toString(), montoCentavos, nota, ahora(), pendiente = true)),
+        )
+
+    suspend fun transaccionesSinAlertar(): List<Transaccion> = db.transacciones().sinAlertar()
+
+    suspend fun marcarAlertadas(ids: List<String>) {
+        if (ids.isNotEmpty()) db.transacciones().marcarAlertadas(ids)
+    }
+
+    suspend fun todasLasTransacciones() = db.transacciones().todas()
+
+    suspend fun todasLasCategorias() = db.categorias().todas()
+
+    // ---------- Sincronización ----------
+
+    /**
+     * Sube los cambios pendientes y baja los del servidor.
+     * Devuelve true si la bajada fue la primera (no se alerta por datos viejos).
+     */
+    suspend fun sincronizar(): Boolean = mutexSync.withLock {
+        check(prefs.configurado) { "Falta configurar el servidor y el token" }
+        subir()
+        val primera = prefs.ultimaSync == 0L
+        val r = api.bajar(prefs.ultimaSync)
+        val c = r.cambios
+        db.withTransaction {
+            if (primera) db.reglas().borrarSemilla()
+            val pendTx = db.transacciones().idsPendientes().toSet()
+            val previas = db.transacciones().todas().associateBy { it.id }
+            db.transacciones().guardar(
+                c.transacciones.filter { it.id !in pendTx }.map {
+                    it.copy(alertada = primera || previas[it.id]?.alertada == true)
+                },
+            )
+            db.categorias().guardar(c.categorias.filter { f -> db.categorias().pendientes().none { it.id == f.id } })
+            db.reglas().guardar(c.reglas.filter { f -> db.reglas().pendientes().none { it.id == f.id } })
+            db.cortes().guardar(c.cortes.filter { f -> db.cortes().pendientes().none { it.id == f.id } })
+            db.aportes().guardar(c.aportes.filter { f -> db.aportes().pendientes().none { it.id == f.id } })
+            db.config().guardar(c.config.filter { f -> db.config().pendientes().none { it.id == f.id } })
+        }
+        prefs.ultimaSync = r.ahora
+        prefs.ponerEstadoSync("Sincronizado " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM, h:mm a")))
+        primera
+    }
+
+    private suspend fun subir() {
+        val cambios = CambiosServidor(
+            categorias = db.categorias().pendientes(),
+            reglas = db.reglas().pendientes(),
+            transacciones = db.transacciones().pendientes(),
+            cortes = db.cortes().pendientes(),
+            aportes = db.aportes().pendientes(),
+            config = db.config().pendientes(),
+        )
+        val total = cambios.categorias.size + cambios.reglas.size + cambios.transacciones.size +
+            cambios.cortes.size + cambios.aportes.size + cambios.config.size
+        if (total == 0) return
+        val r = api.subir(cambios)
+
+        fun aceptados(tabla: String): Set<String> =
+            r.resultados[tabla].orEmpty()
+                .filter { it["ok"]?.jsonPrimitive?.contentOrNull == "true" }
+                .mapNotNull { it["id"]?.jsonPrimitive?.contentOrNull }
+                .toSet()
+
+        aceptados("transacciones").let { ok ->
+            cambios.transacciones.filter { it.id in ok }.forEach { db.transacciones().marcarEnviada(it.id, it.actualizado) }
+        }
+        aceptados("categorias").let { ok ->
+            cambios.categorias.filter { it.id in ok }.forEach { db.categorias().marcarEnviada(it.id, it.actualizado) }
+        }
+        aceptados("reglas").let { ok ->
+            cambios.reglas.filter { it.id in ok }.forEach { db.reglas().marcarEnviada(it.id, it.actualizado) }
+        }
+        aceptados("cortes_tarjeta").let { ok ->
+            cambios.cortes.filter { it.id in ok }.forEach { db.cortes().marcarEnviada(it.id, it.actualizado) }
+        }
+        aceptados("aportes_ahorro").let { ok ->
+            cambios.aportes.filter { it.id in ok }.forEach { db.aportes().marcarEnviada(it.id, it.actualizado) }
+        }
+        aceptados("config").let { ok ->
+            cambios.config.filter { it.id in ok }.forEach { db.config().marcarEnviada(it.id, it.actualizado) }
+        }
+    }
+
+    suspend fun probarServidor(): Boolean = api.salud()
+}

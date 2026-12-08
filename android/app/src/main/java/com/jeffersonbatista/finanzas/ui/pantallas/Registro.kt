@@ -1,0 +1,107 @@
+package com.jeffersonbatista.finanzas.ui.pantallas
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.jeffersonbatista.finanzas.data.local.Categoria
+import com.jeffersonbatista.finanzas.dominio.aCentavos
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+
+private val TIPOS = listOf("gasto" to "Gasto", "reembolso" to "Reembolso", "pago_tarjeta" to "Tarjeta")
+
+/** Registro rápido de un gasto, un reembolso o un pago a la tarjeta. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DialogoRegistro(
+    cats: List<Categoria>,
+    cerrar: () -> Unit,
+    guardar: (tipo: String, monto: Long, fecha: LocalDate, comercio: String, categoriaId: String?, nota: String) -> Unit,
+) {
+    var tipo by remember { mutableStateOf("gasto") }
+    var monto by remember { mutableStateOf("") }
+    var comercio by remember { mutableStateOf("") }
+    var categoria by remember { mutableStateOf<String?>(null) }
+    var nota by remember { mutableStateOf("") }
+    var fecha by remember { mutableStateOf(LocalDate.now()) }
+    var elegirFecha by remember { mutableStateOf(false) }
+    val centavos = aCentavos(monto)
+    val valido = centavos != null && centavos > 0 && (tipo == "pago_tarjeta" || comercio.isNotBlank())
+
+    AlertDialog(
+        onDismissRequest = cerrar,
+        title = { Text("Anotar") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    TIPOS.forEachIndexed { i, (clave, nombre) ->
+                        SegmentedButton(
+                            selected = tipo == clave,
+                            onClick = { tipo = clave },
+                            shape = SegmentedButtonDefaults.itemShape(i, TIPOS.size),
+                        ) { Text(nombre) }
+                    }
+                }
+                CampoMonto(monto, { monto = it })
+                if (tipo != "pago_tarjeta") {
+                    OutlinedTextField(
+                        comercio, { comercio = it },
+                        label = { Text(if (tipo == "reembolso") "De quién (ej. Viamar)" else "Comercio") },
+                        singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text("Categoría (opcional: se adivina por el comercio)", style = MaterialTheme.typography.labelMedium)
+                    SelectorCategoria(cats, categoria) { categoria = if (categoria == it) null else it }
+                }
+                OutlinedButton(onClick = { elegirFecha = true }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Fecha: ${fechaLarga(fecha)}")
+                }
+                OutlinedTextField(nota, { nota = it }, label = { Text("Nota") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valido, onClick = {
+                guardar(tipo, centavos!!, fecha, if (tipo == "pago_tarjeta") "Pago tarjeta de crédito" else comercio, categoria, nota)
+                cerrar()
+            }) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
+
+    if (elegirFecha) {
+        val estado = rememberDatePickerState(
+            initialSelectedDateMillis = fecha.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { elegirFecha = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    estado.selectedDateMillis?.let { fecha = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate() }
+                    elegirFecha = false
+                }) { Text("Aceptar") }
+            },
+        ) { DatePicker(estado) }
+    }
+}

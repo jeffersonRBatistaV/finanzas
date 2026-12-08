@@ -124,3 +124,21 @@ class TestDuplicados:
         a = cand("a", 50000, date(2026, 12, 7), "SIRENA MEGACENTRO", "popular")
         b = cand("b", 50000, date(2026, 12, 7), "Farmacia Carol", "manual")
         assert not es_duplicado(b, a)
+
+
+class TestDuplicadosEnDolares:
+    def test_notificacion_usd_contra_banco_dop(self):
+        banco = cand("a", 34319, date(2026, 12, 7), "PAYPAL DEEPSEERWEA", "popular")
+        notif = cand("c", 530, date(2026, 12, 7), "Hangzhou DeepSeek", "paypal_notif", moneda="USD")
+        assert es_duplicado(notif, banco, tasa=62)
+        assert es_duplicado(banco, notif, tasa=62)
+
+    def test_usd_lejos_del_monto(self):
+        banco = cand("a", 60000, date(2026, 12, 7), "PAYPAL DEEPSEERWEA", "popular")
+        notif = cand("c", 530, date(2026, 12, 7), "Hangzhou DeepSeek", "paypal_notif", moneda="USD")
+        assert not es_duplicado(notif, banco, tasa=62)
+
+    def test_usd_sin_paypal_no_cruza(self):
+        banco = cand("a", 124000, date(2026, 11, 30), "ANTHROPIC CLAUDE SUB", "popular")
+        manual = cand("b", 2000, date(2026, 11, 30), "Claude", "manual", moneda="USD")
+        assert not es_duplicado(manual, banco, tasa=62)
