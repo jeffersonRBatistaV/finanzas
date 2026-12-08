@@ -48,7 +48,11 @@ adb shell am start -W -n $PKG/.MainActivity >/dev/null
 sleep 6
 sigue_viva "arranque"
 captura 01-bienvenida
-for _ in 1 2 3; do adb shell input swipe 300 1200 300 300 300; sleep 1; done
+TAM=$(adb shell wm size | tail -1 | sed 's/.*: //')
+ANCHO=${TAM%x*}
+ALTO=${TAM#*x}
+for _ in 1 2 3 4; do adb shell input swipe $((ANCHO / 2)) $((ALTO * 4 / 5)) $((ANCHO / 2)) $((ALTO / 5)) 300; sleep 1; done
+captura 01b-bienvenida-abajo
 tocar_texto "Ahora no"
 sleep 3
 sigue_viva "panel"
