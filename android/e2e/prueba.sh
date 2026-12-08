@@ -48,6 +48,7 @@ adb shell am start -W -n $PKG/.MainActivity >/dev/null
 sleep 6
 sigue_viva "arranque"
 captura 01-bienvenida
+for _ in 1 2 3; do adb shell input swipe 300 1200 300 300 300; sleep 1; done
 tocar_texto "Ahora no"
 sleep 3
 sigue_viva "panel"
