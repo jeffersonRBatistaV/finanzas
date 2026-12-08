@@ -33,6 +33,9 @@ import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.notif.Recordatorios
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
+import com.jeffersonbatista.finanzas.ui.tema.iconoCategoria
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import java.time.LocalDate
 
 @Composable
@@ -116,7 +119,11 @@ private fun BarraCategoria(e: EstadoCategoria) {
     val color = ColoresNivel.de(e.nivel)
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-            Text(e.categoria.nombre, style = MaterialTheme.typography.bodyLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(iconoCategoria(e.categoria.id), null, Modifier.size(18.dp), tint = color)
+                Spacer(Modifier.width(8.dp))
+                Text(e.categoria.nombre, style = MaterialTheme.typography.bodyLarge)
+            }
             val tope = e.categoria.topeCentavos
             Text(
                 if (tope != null) "${pesos(e.gastadoCentavos, compacto = true)} / ${pesos(tope, compacto = true)}"

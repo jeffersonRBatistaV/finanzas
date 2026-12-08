@@ -98,7 +98,12 @@ class MainActivity : FragmentActivity() {
         setContent {
             TemaFinanzas {
                 val cerrada by bloqueada.collectAsStateWithLifecycle()
-                if (cerrada) {
+                var bienvenida by androidx.compose.runtime.remember {
+                    androidx.compose.runtime.mutableStateOf(!vm.prefs.configurado && !vm.prefs.bienvenidaVista)
+                }
+                if (bienvenida) {
+                    com.jeffersonbatista.finanzas.ui.pantallas.PantallaBienvenida(vm) { bienvenida = false }
+                } else if (cerrada) {
                     PantallaBloqueo { pedirDesbloqueo() }
                 } else {
                     App(vm, destinoPedido) {

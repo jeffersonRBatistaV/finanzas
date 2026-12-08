@@ -59,6 +59,10 @@ class Preferencias(context: Context) {
         sp.edit().putStringSet("avisados", recortado).apply()
     }
 
+    var bienvenidaVista: Boolean
+        get() = sp.getBoolean("bienvenida_vista", false)
+        set(v) = sp.edit().putBoolean("bienvenida_vista", v).apply()
+
     val configurado: Boolean get() = servidor.startsWith("https://") && token.isNotEmpty()
 
     /** Últimas notificaciones de PayPal vistas, para revisar el formato si el parser falla. */

@@ -46,6 +46,11 @@ import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
 import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
+import com.jeffersonbatista.finanzas.ui.tema.iconoTipo
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import java.time.LocalDate
 
 private val NOMBRE_TIPO = mapOf(
@@ -140,6 +145,12 @@ private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Un
         Modifier.fillMaxWidth().clickable(onClick = alTocar).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            Modifier.padding(end = 12.dp).size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(iconoTipo(t.tipo, t.categoriaId), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 t.comercio.ifBlank { NOMBRE_TIPO[t.tipo] ?: t.tipo },
