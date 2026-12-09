@@ -16,7 +16,6 @@ import com.jeffersonbatista.finanzas.MainActivity
 import com.jeffersonbatista.finanzas.R
 import com.jeffersonbatista.finanzas.data.Repositorio
 import com.jeffersonbatista.finanzas.data.local.Transaccion
-import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
 import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.Nivel
 import com.jeffersonbatista.finanzas.dominio.Quincena
@@ -92,11 +91,12 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
         q: Quincena,
         tasa: Double,
     ) {
-        val catId = t.categoriaId ?: CATEGORIA_POR_DEFECTO
+        // En un gasto dividido se evalúa la categoría que se lleva la parte mayor
+        val (catId, parte) = Calculos.porCategoria(t, tasa).maxByOrNull { it.second } ?: return
         val cat = cats[catId] ?: return
         val tope = cat.topeCentavos ?: return
         val despues = Calculos.gastoPorCategoria(todas, q, tasa)[catId] ?: 0
-        val antes = despues - Calculos.enPesosDop(t, tasa)
+        val antes = despues - parte
         val (_, nivelDespues) = Calculos.nivel(despues, tope)
         val (_, nivelAntes) = Calculos.nivel(antes, tope)
         val gasto = "${t.comercio.ifBlank { cat.nombre }}: ${pesos(t.montoCentavos, t.moneda)}"

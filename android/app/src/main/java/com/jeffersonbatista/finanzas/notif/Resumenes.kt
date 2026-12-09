@@ -53,8 +53,9 @@ object Resumenes {
             Calculos.cuenta(it) && it.tipo == "gasto" && !LocalDate.parse(it.fecha).isBefore(desde) && !LocalDate.parse(it.fecha).isAfter(hoy)
         }
         val total = semana.sumOf { Calculos.enPesosDop(it, p.tasaUsdDop) }
-        val mayor = semana.groupBy { it.categoriaId ?: "otros" }
-            .mapValues { (_, l) -> l.sumOf { Calculos.enPesosDop(it, p.tasaUsdDop) } }
+        val mayor = semana.flatMap { Calculos.porCategoria(it, p.tasaUsdDop) }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, l) -> l.sum() }
             .maxByOrNull { it.value }
         val q = Quincena.de(hoy)
         val ingreso = (if (q.diaCobro == 15) p.ingreso15 else p.ingreso30) + Calculos.ingresosExtra(txs, q, p.tasaUsdDop)

@@ -45,3 +45,28 @@ class MetasTest {
         assertEquals(100.0, r.single().porcentaje, 0.01)
     }
 }
+
+class DivisionTest {
+    private fun tx(partes: String, monto: Long = 3_000_00) =
+        com.jeffersonbatista.finanzas.data.local.Transaccion(
+            "t", "gasto", monto, fecha = "2026-12-03", comercio = "SIRENA", categoriaId = "comida", partes = partes,
+        )
+
+    @Test
+    fun repartePorCategoria() {
+        val partes = Calculos.escribirPartes(listOf(com.jeffersonbatista.finanzas.data.local.Parte("compras", 1_000_00)))
+        val t = tx(partes)
+        assertEquals(listOf("comida" to 2_000_00L, "compras" to 1_000_00L), Calculos.repartir(t))
+        val g = Calculos.gastoPorCategoria(listOf(t), Quincena.de(LocalDate.parse("2026-12-03")), 60.0)
+        assertEquals(2_000_00L, g["comida"])
+        assertEquals(1_000_00L, g["compras"])
+    }
+
+    @Test
+    fun partesInvalidasVanALaPrincipal() {
+        assertEquals(listOf("comida" to 100L), Calculos.repartir(tx("{malo", 100)))
+        val demasiado = Calculos.escribirPartes(listOf(com.jeffersonbatista.finanzas.data.local.Parte("compras", 500)))
+        assertEquals(listOf("comida" to 100L), Calculos.repartir(tx(demasiado, 100)))
+        assertEquals("", Calculos.escribirPartes(emptyList()))
+    }
+}

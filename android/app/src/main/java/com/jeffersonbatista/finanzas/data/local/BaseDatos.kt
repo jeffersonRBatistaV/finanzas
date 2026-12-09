@@ -172,9 +172,16 @@ val MIGRACION_1_2 = object : androidx.room.migration.Migration(1, 2) {
     }
 }
 
+/** v3: gasto dividido en varias categorías. */
+val MIGRACION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `transacciones` ADD COLUMN `partes` TEXT NOT NULL DEFAULT ''")
+    }
+}
+
 @Database(
     entities = [Categoria::class, Regla::class, Transaccion::class, CorteTarjeta::class, AporteAhorro::class, ConfigValor::class, Meta::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 abstract class BaseDatos : RoomDatabase() {
@@ -188,6 +195,6 @@ abstract class BaseDatos : RoomDatabase() {
 
     companion object {
         fun crear(context: Context): BaseDatos =
-            Room.databaseBuilder(context, BaseDatos::class.java, "finanzas.db").addMigrations(MIGRACION_1_2).build()
+            Room.databaseBuilder(context, BaseDatos::class.java, "finanzas.db").addMigrations(MIGRACION_1_2, MIGRACION_2_3).build()
     }
 }

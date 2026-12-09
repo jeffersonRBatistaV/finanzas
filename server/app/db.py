@@ -159,6 +159,10 @@ MIGRACIONES.append(
     """
 )
 
+# v5: gasto dividido en varias categorías. JSON [{"categoria_id": "...", "monto_centavos": N}];
+# lo que no se reparte queda en la categoría principal.
+MIGRACIONES.append("ALTER TABLE transacciones ADD COLUMN partes TEXT NOT NULL DEFAULT '';")
+
 # Categorías y reglas iniciales (sección 5 del plan). Topes en pesos por quincena.
 CATEGORIAS_INICIALES: list[tuple[str, str, int | None, list[str]]] = [
     ("combustible", "Combustible", 4750,

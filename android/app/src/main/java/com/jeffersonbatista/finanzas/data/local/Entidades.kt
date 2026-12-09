@@ -83,6 +83,14 @@ data class Transaccion(
     @Serializable(with = BoolFlexible::class) val borrado: Boolean = false,
     @Transient val pendiente: Boolean = false,
     @Transient val alertada: Boolean = false,
+    /** División en categorías: JSON [{"categoria_id","monto_centavos"}]; el resto queda en la principal. */
+    @ColumnInfo(defaultValue = "") val partes: String = "",
+)
+
+@Serializable
+data class Parte(
+    @SerialName("categoria_id") val categoriaId: String,
+    @SerialName("monto_centavos") val montoCentavos: Long,
 )
 
 @Serializable

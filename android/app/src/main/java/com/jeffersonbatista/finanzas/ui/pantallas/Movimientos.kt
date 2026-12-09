@@ -35,6 +35,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
+import com.jeffersonbatista.finanzas.dominio.aCentavos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -184,6 +186,11 @@ private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Un
 private fun DialogoMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppViewModel, cerrar: () -> Unit) {
     var nota by remember { mutableStateOf(t.nota) }
     var confirmarBorrado by remember { mutableStateOf(false) }
+    var dividir by remember { mutableStateOf(false) }
+    if (dividir) {
+        DialogoDividir(t, cats, cerrar = { dividir = false }) { partes -> vm.dividir(t, partes); cerrar() }
+        return
+    }
     AlertDialog(
         onDismissRequest = cerrar,
         title = { Text(t.comercio.ifBlank { NOMBRE_TIPO[t.tipo] ?: "" }) },
@@ -196,6 +203,17 @@ private fun DialogoMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppView
                 if (t.tipo == "gasto" || t.tipo == "reembolso") {
                     Text("Categoría", style = MaterialTheme.typography.labelLarge)
                     SelectorCategoria(cats, t.categoriaId) { vm.cambiarCategoria(t, it); cerrar() }
+                }
+                if (t.tipo == "gasto") {
+                    val nombres = cats.associate { it.id to it.nombre }
+                    val reparto = com.jeffersonbatista.finanzas.dominio.Calculos.repartir(t)
+                    if (reparto.size > 1) {
+                        Text("Dividido en", style = MaterialTheme.typography.labelLarge)
+                        reparto.forEach { (c, m) -> Fila(nombres[c] ?: c, pesos(m, t.moneda)) }
+                    }
+                    TextButton(onClick = { dividir = true }) {
+                        Text(if (reparto.size > 1) "Cambiar división" else "Dividir en varias categorías")
+                    }
                 }
                 OutlinedTextField(nota, { nota = it }, label = { Text("Nota") }, modifier = Modifier.fillMaxWidth())
             }
@@ -230,4 +248,71 @@ fun SelectorCategoria(cats: List<Categoria>, actual: String?, alElegir: (String)
             }
         }
     }
+}
+
+/** Reparte un gasto (por ejemplo, una compra en el súper con comida y artículos de casa). */
+@Composable
+private fun DialogoDividir(
+    t: Transaccion,
+    cats: List<Categoria>,
+    cerrar: () -> Unit,
+    guardar: (List<com.jeffersonbatista.finanzas.data.local.Parte>) -> Unit,
+) {
+    val nombres = cats.associate { it.id to it.nombre }
+    val principal = t.categoriaId ?: CATEGORIA_POR_DEFECTO
+    val filas = remember {
+        androidx.compose.runtime.mutableStateListOf<Pair<String, String>>().apply {
+            com.jeffersonbatista.finanzas.dominio.Calculos.leerPartes(t)
+                .forEach { add(it.categoriaId to (it.montoCentavos / 100.0).toString().removeSuffix(".0")) }
+            if (isEmpty()) add((cats.firstOrNull { it.id != principal }?.id ?: principal) to "")
+        }
+    }
+    val montos = filas.map { aCentavos(it.second) }
+    val asignado = montos.sumOf { it ?: 0 }
+    val resto = t.montoCentavos - asignado
+    val valido = montos.all { it != null && it > 0 } && resto >= 0 && filas.none { it.first == principal }
+    AlertDialog(
+        onDismissRequest = cerrar,
+        title = { Text("Dividir ${pesos(t.montoCentavos, t.moneda)}") },
+        text = {
+            Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                filas.forEachIndexed { i, (cat, monto) ->
+                    var abierto by remember { mutableStateOf(false) }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) {
+                            androidx.compose.material3.OutlinedButton(onClick = { abierto = true }, modifier = Modifier.fillMaxWidth()) {
+                                Text(nombres[cat] ?: cat, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            androidx.compose.material3.DropdownMenu(abierto, { abierto = false }) {
+                                cats.filter { it.id != principal }.forEach { c ->
+                                    androidx.compose.material3.DropdownMenuItem(
+                                        text = { Text(c.nombre) },
+                                        onClick = { filas[i] = c.id to monto; abierto = false },
+                                    )
+                                }
+                            }
+                        }
+                        CampoMonto(monto, { filas[i] = cat to it }, etiqueta = "RD$", modifier = Modifier.weight(1f).padding(start = 8.dp))
+                        IconButton(onClick = { filas.removeAt(i) }) { Icon(Icons.Filled.Close, "Quitar parte") }
+                    }
+                }
+                if (filas.size < 4) {
+                    TextButton(onClick = { filas.add((cats.firstOrNull { it.id != principal }?.id ?: principal) to "") }) {
+                        Text("Añadir parte")
+                    }
+                }
+                Fila(
+                    "Queda en ${nombres[principal] ?: principal}",
+                    if (resto >= 0) pesos(resto, t.moneda) else "Te pasas por ${pesos(-resto, t.moneda)}",
+                    destacado = true,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = valido || filas.isEmpty(), onClick = {
+                guardar(filas.mapIndexed { i, (c, _) -> com.jeffersonbatista.finanzas.data.local.Parte(c, montos[i]!!) })
+            }) { Text(if (filas.isEmpty()) "Quitar división" else "Guardar") }
+        },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
 }

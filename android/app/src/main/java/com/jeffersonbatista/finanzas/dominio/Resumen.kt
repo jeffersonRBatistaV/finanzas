@@ -106,10 +106,36 @@ object Calculos {
     /** Cuenta para topes: gastos y reembolsos vivos que no son duplicados. */
     fun cuenta(t: Transaccion) = !t.borrado && t.duplicadoDe == null && (t.tipo == "gasto" || t.tipo == "reembolso")
 
+    private val JSON_PARTES = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+    fun leerPartes(t: Transaccion): List<com.jeffersonbatista.finanzas.data.local.Parte> =
+        if (t.partes.isBlank()) emptyList()
+        else runCatching { JSON_PARTES.decodeFromString<List<com.jeffersonbatista.finanzas.data.local.Parte>>(t.partes) }.getOrDefault(emptyList())
+
+    fun escribirPartes(partes: List<com.jeffersonbatista.finanzas.data.local.Parte>): String =
+        if (partes.isEmpty()) "" else JSON_PARTES.encodeToString(partes)
+
+    /** (categoría, monto en la moneda del movimiento). Igual que en el servidor: partes inválidas = todo a la principal. */
+    fun repartir(t: Transaccion): List<Pair<String, Long>> {
+        val principal = t.categoriaId ?: CATEGORIA_POR_DEFECTO
+        val partes = leerPartes(t)
+        val asignado = partes.sumOf { it.montoCentavos }
+        if (partes.isEmpty() || partes.any { it.montoCentavos <= 0 } || asignado > t.montoCentavos) {
+            return listOf(principal to t.montoCentavos)
+        }
+        val resto = t.montoCentavos - asignado
+        return (if (resto > 0) listOf(principal to resto) else emptyList()) + partes.map { it.categoriaId to it.montoCentavos }
+    }
+
+    /** Monto en pesos que un movimiento aporta a cada categoría. */
+    fun porCategoria(t: Transaccion, tasa: Double): List<Pair<String, Long>> =
+        repartir(t).map { (c, m) -> c to enPesosDop(t.copy(montoCentavos = m), tasa) }
+
     fun gastoPorCategoria(txs: List<Transaccion>, q: Quincena, tasa: Double): Map<String, Long> =
         txs.filter { cuenta(it) && q.contiene(LocalDate.parse(it.fecha)) }
-            .groupBy { it.categoriaId ?: CATEGORIA_POR_DEFECTO }
-            .mapValues { (_, l) -> l.sumOf { (if (it.tipo == "reembolso") -1 else 1) * enPesosDop(it, tasa) } }
+            .flatMap { t -> porCategoria(t, tasa).map { (c, m) -> c to (if (t.tipo == "reembolso") -m else m) } }
+            .groupBy({ it.first }, { it.second })
+            .mapValues { (_, l) -> l.sum() }
 
     fun ingresosExtra(txs: List<Transaccion>, q: Quincena, tasa: Double): Long =
         txs.filter { !it.borrado && it.tipo == "ingreso" && q.contiene(LocalDate.parse(it.fecha)) }.sumOf { enPesosDop(it, tasa) }

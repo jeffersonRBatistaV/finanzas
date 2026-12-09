@@ -33,8 +33,8 @@ COLUMNAS = {
     "config": ("valor", "borrado"),
 }
 COLUMNAS_TX_MANUAL = ("tipo", "monto_centavos", "moneda", "fecha", "comercio", "categoria_id",
-                      "nota", "borrado")
-COLUMNAS_TX_CORREO = ("categoria_id", "nota", "borrado")
+                      "nota", "partes", "borrado")
+COLUMNAS_TX_CORREO = ("categoria_id", "nota", "partes", "borrado")
 
 
 class Cambios(BaseModel):

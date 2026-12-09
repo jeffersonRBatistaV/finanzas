@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import json
 import math
 import sqlite3
 from dataclasses import asdict, dataclass, field
@@ -64,19 +65,35 @@ def nivel_de(gastado_c: int, tope_c: int | None) -> tuple[float | None, str]:
     return round(p * 100, 1), "ok"
 
 
+def repartir(categoria_id: str | None, monto: int, partes: str) -> list[tuple[str, int]]:
+    """Reparte un monto entre la categoría principal y las partes de una división.
+    Si las partes no son válidas o suman más que el total, todo queda en la principal."""
+    principal = categoria_id or "otros"
+    if not partes:
+        return [(principal, monto)]
+    try:
+        lista = [(str(p["categoria_id"]), int(p["monto_centavos"])) for p in json.loads(partes)]
+    except (ValueError, TypeError, KeyError):
+        return [(principal, monto)]
+    asignado = sum(m for _, m in lista)
+    if any(m <= 0 for _, m in lista) or asignado > monto:
+        return [(principal, monto)]
+    resto = monto - asignado
+    return ([(principal, resto)] if resto else []) + lista
+
+
 def gasto_por_categoria(con: sqlite3.Connection, q: Quincena, tasa: float) -> dict[str, int]:
     filas = con.execute(
-        "SELECT categoria_id, tipo, monto_centavos, moneda FROM transacciones "
+        "SELECT categoria_id, tipo, monto_centavos, moneda, partes FROM transacciones "
         "WHERE borrado = 0 AND duplicado_de IS NULL AND tipo IN ('gasto','reembolso') "
         "AND fecha BETWEEN ? AND ?",
         (q.inicio.isoformat(), q.fin.isoformat()),
     ).fetchall()
     totales: dict[str, int] = {}
     for f in filas:
-        c = _centavos_dop(f["monto_centavos"], f["moneda"], tasa)
         signo = -1 if f["tipo"] == "reembolso" else 1
-        cid = f["categoria_id"] or "otros"
-        totales[cid] = totales.get(cid, 0) + signo * c
+        for cid, monto in repartir(f["categoria_id"], f["monto_centavos"], f["partes"]):
+            totales[cid] = totales.get(cid, 0) + signo * _centavos_dop(monto, f["moneda"], tasa)
     return totales
 
 

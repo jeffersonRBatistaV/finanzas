@@ -81,7 +81,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             todas.filter { !it.borrado && (normalizar(it.comercio).contains(t) || normalizar(it.nota).contains(t) || normalizar(it.alias).contains(t)) }
                 .sortedByDescending { it.fecha }
         }
-        if (cat == null) base else base.filter { it.categoriaId == cat }
+        if (cat == null) base else base.filter { t -> t.categoriaId == cat || Calculos.repartir(t).any { it.first == cat } }
     }.estado(emptyList())
 
     val resumen: StateFlow<ResumenPanel?> = combine(
@@ -162,6 +162,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cambiarCategoria(t: Transaccion, categoriaId: String) = viewModelScope.launch {
         repo.cambiarCategoria(t, categoriaId); cambioLocal()
+    }
+
+    fun dividir(t: Transaccion, partes: List<com.jeffersonbatista.finanzas.data.local.Parte>) = viewModelScope.launch {
+        repo.editar(t.copy(partes = Calculos.escribirPartes(partes))); cambioLocal()
     }
 
     fun editarNota(t: Transaccion, nota: String) = viewModelScope.launch { repo.editar(t.copy(nota = nota)); cambioLocal() }
