@@ -31,8 +31,7 @@ import java.time.ZoneOffset
 private val TIPOS = listOf("gasto" to "Gasto", "ingreso" to "Ingreso", "reembolso" to "Reembolso", "pago_tarjeta" to "Pago tarjeta")
 
 /** Registro rápido de un gasto, un reembolso o un pago a la tarjeta. */
-@OptIn(ExperimentalMaterial3Api::class)
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun DialogoRegistro(
     cats: List<Categoria>,
