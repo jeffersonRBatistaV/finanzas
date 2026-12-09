@@ -36,6 +36,7 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
     val r by vm.resumen.collectAsStateWithLifecycle()
     val p by vm.presupuesto.collectAsStateWithLifecycle()
     val aportes by vm.aportes.collectAsStateWithLifecycle()
+    val metas by vm.metas.collectAsStateWithLifecycle()
     val resumen = r ?: return
     var dialogo by remember { mutableStateOf<String?>(null) }
     var aportarA by remember { mutableStateOf<String?>(null) }
@@ -71,7 +72,6 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
             OutlinedButton(onClick = { dialogo = "tarjeta" }, modifier = Modifier.fillMaxWidth()) { Text("Anotar pago (opcional)") }
         }
 
-        val metas by vm.metas.collectAsStateWithLifecycle()
         metas.forEach { e ->
             val m = e.meta
             Tarjeta(m.nombre) {
@@ -117,7 +117,7 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
     }
 
     aportarA?.let { id ->
-        val sugerido = metas.firstOrNull { it.meta.id == id }?.meta?.aporteMensualCentavos ?: 0
+        val sugerido = metas.firstOrNull { it.meta.id == id }?.meta?.aporteMensualCentavos ?: 0L
         DialogoMonto("Aporte al ahorro", sugerido, cerrar = { aportarA = null }) { monto ->
             vm.aportarAhorro(monto, LocalDate.now(), id)
         }
