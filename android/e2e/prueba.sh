@@ -1,9 +1,12 @@
 #!/bin/sh
 # Prueba de humo en un emulador: instala el APK de release, recorre las pantallas,
-# toma capturas y falla si la app se cierra. Uso: sh prueba.sh finanzas.apk capturas/
+# toma capturas y falla si la app se cierra. Uso: sh prueba.sh finanzas.apk capturas/ [anterior.apk]
+# Con un APK anterior, primero lo instala y lo abre (crea la base de datos vieja) y luego
+# actualiza encima: así se prueban las migraciones de Room como en el teléfono.
 set -eu
 APK=$1
 OUT=$2
+ANTERIOR=${3:-}
 PKG=com.jeffersonbatista.finanzas
 mkdir -p "$OUT"
 
@@ -40,6 +43,15 @@ ir() {
   captura "$2"
 }
 
+if [ -n "$ANTERIOR" ] && [ -f "$ANTERIOR" ]; then
+  echo "Instalando la versión anterior"
+  adb install -r "$ANTERIOR"
+  adb shell am start -W -n $PKG/.MainActivity >/dev/null
+  sleep 8
+  sigue_viva "versión anterior"
+  adb shell am force-stop $PKG
+  echo "Actualizando encima"
+fi
 adb install -r "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 adb logcat -c

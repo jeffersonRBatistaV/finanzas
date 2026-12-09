@@ -8,9 +8,15 @@ on:
   pull_request:
     paths: ["android/**"]
   workflow_dispatch:
+    inputs:
+      apk_anterior_run:
+        description: "Id de una ejecución anterior cuyo APK se instala primero (prueba de actualización). Vacío = el publicado en el servidor."
+        required: false
+        default: ""
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   compilar:
@@ -98,6 +104,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: finanzas-apk
+      - name: Bajar la versión anterior (para probar la actualización de la base de datos)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ANTERIOR: ${{ inputs.apk_anterior_run }}
+        run: |
+          mkdir -p anterior
+          if [ -n "$RUN_ANTERIOR" ]; then
+            gh run download "$RUN_ANTERIOR" -R "$GITHUB_REPOSITORY" -n finanzas-apk -D anterior
+            mv anterior/*.apk anterior.apk
+          else
+            curl -fsS -o anterior.apk https://finanzas.jeffersonbatista.lat/app/apk || rm -f anterior.apk
+          fi
+          ls -l anterior.apk 2>/dev/null || echo "Sin versión anterior: solo instalación limpia"
       - name: Habilitar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -109,7 +128,7 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          script: sh android/e2e/prueba.sh finanzas.apk capturas
+          script: sh android/e2e/prueba.sh finanzas.apk capturas anterior.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
