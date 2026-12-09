@@ -7,6 +7,8 @@ import com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA
 import com.jeffersonbatista.finanzas.data.local.Meta
 import com.jeffersonbatista.finanzas.data.local.Transaccion
 import java.time.LocalDate
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
 import kotlin.math.ceil
 import kotlin.math.roundToLong
 
