@@ -22,6 +22,8 @@ data class Presupuesto(
     val metaAhorro: Long = 20_000_00,
     val aporteAhorroMensual: Long = 2_750_00,
     val tasaUsdDop: Double = 62.0,
+    /** Si está activo, lo que sobra del tope de una categoría se suma al tope de la quincena siguiente. */
+    val arrastre: Boolean = false,
 ) {
     companion object {
         val CLAVES = mapOf(
@@ -46,6 +48,7 @@ data class Presupuesto(
                 metaAhorro = c("meta_ahorro", d.metaAhorro),
                 aporteAhorroMensual = c("aporte_ahorro_mensual", d.aporteAhorroMensual),
                 tasaUsdDop = config["tasa_usd_dop"]?.toDoubleOrNull() ?: d.tasaUsdDop,
+                arrastre = config["arrastre_sobrantes"] == "1",
             )
         }
     }
@@ -152,9 +155,21 @@ object Calculos {
         }
     }
 
-    fun estadoCategorias(cats: List<Categoria>, txs: List<Transaccion>, q: Quincena, tasa: Double): List<EstadoCategoria> {
+    /** Suma al tope de cada categoría lo que sobró en la quincena anterior (solo la anterior, sin acumular más atrás). */
+    fun conArrastre(cats: List<Categoria>, txs: List<Transaccion>, q: Quincena, tasa: Double): List<Categoria> {
+        val previo = gastoPorCategoria(txs, q.anterior(), tasa)
+        return cats.map { c ->
+            val tope = c.topeCentavos ?: return@map c
+            c.copy(topeCentavos = tope + maxOf(tope - maxOf(previo[c.id] ?: 0, 0), 0))
+        }
+    }
+
+    fun estadoCategorias(
+        cats: List<Categoria>, txs: List<Transaccion>, q: Quincena, tasa: Double, arrastre: Boolean = false,
+    ): List<EstadoCategoria> {
         val totales = gastoPorCategoria(txs, q, tasa)
-        return cats.filter { !it.borrado }.sortedBy { it.orden }.map { c ->
+        val base = if (arrastre) conArrastre(cats, txs, q, tasa) else cats
+        return base.filter { !it.borrado }.sortedBy { it.orden }.map { c ->
             val g = maxOf(totales[c.id] ?: 0, 0)
             val (p, n) = nivel(g, c.topeCentavos)
             EstadoCategoria(c, g, p, n)
@@ -203,7 +218,7 @@ object Calculos {
         p: Presupuesto,
         quincena: Quincena = Quincena.de(hoy),
     ): ResumenPanel {
-        val estados = estadoCategorias(cats, txs, quincena, p.tasaUsdDop)
+        val estados = estadoCategorias(cats, txs, quincena, p.tasaUsdDop, p.arrastre)
         val gastado = estados.sumOf { it.gastadoCentavos }
         val ingreso = if (quincena.diaCobro == 15) p.ingreso15 else p.ingreso30
         val apartado = if (quincena.diaCobro == 15) p.apartado15 else p.apartado30

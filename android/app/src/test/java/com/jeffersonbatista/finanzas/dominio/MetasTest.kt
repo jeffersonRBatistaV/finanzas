@@ -81,3 +81,33 @@ class AvisoRecordatoriosTest {
         assertEquals(emptyList<String>(), com.jeffersonbatista.finanzas.notif.Recordatorios.paraAviso(LocalDate.parse("2026-12-08")).map { it.second.titulo })
     }
 }
+
+class ArrastreTest {
+    private val cats = listOf(
+        com.jeffersonbatista.finanzas.data.local.Categoria("comida", "Comida", topeCentavos = 1_500_00, orden = 0),
+        com.jeffersonbatista.finanzas.data.local.Categoria("otros", "Otros", topeCentavos = null, orden = 1),
+    )
+
+    @Test
+    fun sobranteDeLaQuincenaAnteriorSeSumaAlTope() {
+        val q = Quincena.de(LocalDate.parse("2026-12-03"))
+        val prev = q.anterior().inicio.toString()
+        val txs = listOf(
+            com.jeffersonbatista.finanzas.data.local.Transaccion("a", "gasto", 1_000_00, fecha = prev, categoriaId = "comida"),
+        )
+        val sin = Calculos.estadoCategorias(cats, txs, q, 60.0, arrastre = false).first().categoria.topeCentavos
+        val con = Calculos.estadoCategorias(cats, txs, q, 60.0, arrastre = true).first().categoria.topeCentavos
+        assertEquals(1_500_00L, sin)
+        assertEquals(2_000_00L, con) // 1,500 + 500 que sobraron
+    }
+
+    @Test
+    fun siTePasasNoHayArrastreNegativo() {
+        val q = Quincena.de(LocalDate.parse("2026-12-03"))
+        val txs = listOf(
+            com.jeffersonbatista.finanzas.data.local.Transaccion("a", "gasto", 2_000_00, fecha = q.anterior().inicio.toString(), categoriaId = "comida"),
+        )
+        assertEquals(1_500_00L, Calculos.conArrastre(cats, txs, q, 60.0).first().topeCentavos)
+        assertEquals(null, Calculos.conArrastre(cats, txs, q, 60.0)[1].topeCentavos)
+    }
+}

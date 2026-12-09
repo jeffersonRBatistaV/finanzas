@@ -76,8 +76,10 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
         val q = Quincena.de(hoy)
         if (!silencioso) {
             val todas = repo.todasLasTransacciones()
-            val cats = repo.todasLasCategorias().associateBy { it.id }
-            val tasa = repo.presupuestoActual().tasaUsdDop
+            val presupuesto = repo.presupuestoActual()
+            val tasa = presupuesto.tasaUsdDop
+            val listaCats = repo.todasLasCategorias()
+            val cats = (if (presupuesto.arrastre) Calculos.conArrastre(listaCats, todas, q, tasa) else listaCats).associateBy { it.id }
             nuevas.filter { it.tipo == "gasto" && Calculos.cuenta(it) && q.contiene(LocalDate.parse(it.fecha)) }
                 .forEach { t -> evaluar(t, todas, cats, q, tasa) }
         }
