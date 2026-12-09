@@ -33,7 +33,13 @@ PY
 }
 
 sigue_viva() {
-  adb shell pidof $PKG >/dev/null || { echo "La app se cerró ($1)"; adb logcat -d -b crash; exit 1; }
+  adb shell pidof $PKG >/dev/null || {
+    echo "La app se cerró ($1)"
+    adb logcat -d -b crash
+    echo "--- log de la app ---"
+    adb logcat -d -t 400 | grep -E "finanzas|AndroidRuntime|FATAL|Room|SQLite|ActivityManager|ANR|Process " | tail -80
+    exit 1
+  }
 }
 
 ir() {
