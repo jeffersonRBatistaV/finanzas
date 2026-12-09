@@ -109,6 +109,7 @@ class MainActivity : FragmentActivity() {
                     App(vm, destinoPedido) {
                         if (Build.VERSION.SDK_INT >= 33) permisoNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
+                    AvisoRecordatorios(vm)
                 }
             }
         }
@@ -279,4 +280,44 @@ private fun PantallaBloqueo(desbloquear: () -> Unit) {
             }
         }
     }
+}
+
+/** Al abrir la app (ya desbloqueada) muestra los recordatorios de hoy y mañana, una vez por día cada uno. */
+@androidx.compose.runtime.Composable
+private fun AvisoRecordatorios(vm: AppViewModel) {
+    val hoy = java.time.LocalDate.now()
+    val pendientes = androidx.compose.runtime.remember {
+        com.jeffersonbatista.finanzas.notif.Recordatorios.paraAviso(hoy)
+            .filter { (_, r) -> !vm.prefs.yaAvisado("modal-${r.titulo}-$hoy") }
+    }
+    var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(pendientes.isNotEmpty()) }
+    if (!visible) return
+    val cerrar = {
+        pendientes.forEach { (_, r) -> vm.prefs.marcarAvisado("modal-${r.titulo}-$hoy") }
+        visible = false
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = cerrar,
+        title = { androidx.compose.material3.Text("Recordatorios") },
+        text = {
+            androidx.compose.foundation.layout.Column(
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+            ) {
+                pendientes.forEach { (fecha, r) ->
+                    androidx.compose.foundation.layout.Column {
+                        androidx.compose.material3.Text(
+                            r.titulo + if (fecha == hoy) "" else " · mañana",
+                            style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                        )
+                        androidx.compose.material3.Text(
+                            r.texto,
+                            style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = cerrar) { androidx.compose.material3.Text("Entendido") } },
+    )
 }

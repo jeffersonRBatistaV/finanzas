@@ -70,3 +70,14 @@ class DivisionTest {
         assertEquals("", Calculos.escribirPartes(emptyList()))
     }
 }
+
+class AvisoRecordatoriosTest {
+    @Test
+    fun avisaDeHoyYMananaUnaVezPorTitulo() {
+        val r = com.jeffersonbatista.finanzas.notif.Recordatorios.paraAviso(LocalDate.parse("2026-12-03"))
+        // El 4 toca internet (mañana de mañana y tarde cuentan como uno)
+        assertEquals(listOf("Pagar internet"), r.map { it.second.titulo })
+        assertEquals(LocalDate.parse("2026-12-04"), r.single().first)
+        assertEquals(emptyList<String>(), com.jeffersonbatista.finanzas.notif.Recordatorios.paraAviso(LocalDate.parse("2026-12-08")).map { it.second.titulo })
+    }
+}

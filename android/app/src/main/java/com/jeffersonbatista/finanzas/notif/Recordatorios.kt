@@ -88,6 +88,13 @@ object Recordatorios {
         programar(context, r, proxima(r, LocalDateTime.now().plusMinutes(1)))
     }
 
+    /** Recordatorios que tocan hoy o mañana (uno por título), para el aviso al abrir la app. */
+    fun paraAviso(hoy: LocalDate): List<Pair<LocalDate, Recordatorio>> =
+        LISTA.map { proxima(it, hoy.atStartOfDay()).toLocalDate() to it }
+            .filter { !it.first.isAfter(hoy.plusDays(1)) }
+            .distinctBy { it.second.titulo }
+            .sortedBy { it.first }
+
     fun proximosDesde(hoy: LocalDate, cantidad: Int = 4): List<Pair<LocalDateTime, Recordatorio>> {
         val desde = hoy.atStartOfDay()
         // Los recordatorios de mañana y tarde del mismo día cuentan como uno.
