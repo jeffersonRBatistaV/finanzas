@@ -13,7 +13,11 @@ Comparación con las apps de presupuesto premium más usadas (2026) para decidir
 | Categoría que aprende | Reglas | Reglas | IA que aprende | Reglas | **Aprende al corregir** |
 | Alertas de tope | — | Sí | Sí | Sí | **80 % y alerta insistente al pasarse** |
 | Plan de deuda (tarjeta) | Sí | Parcial | — | — | **Sí, meses para liquidar** |
-| Fondo de ahorro / metas | Sí | Sí | Sí | Sí | Sí (una meta) |
+| Fondo de ahorro / metas | Sí | Sí | Sí | Sí | **Sí, varias metas con aporte automático** |
+| Dividir un gasto en categorías | Sí | Sí | Sí | Parcial | **Sí** |
+| Ingresos fuera del salario | Sí | Sí | Sí | Sí | **Sí, leídos del banco o anotados** |
+| IA para clasificar | — | Parcial | Sí | — | **Sí, de respaldo y con tope diario** |
+| Recordatorios al abrir | Parcial | Parcial | — | Parcial | **Sí, modal una vez por día** |
 | Widget de pantalla de inicio | Sí | Sí | Sí | Sí | **Sí** |
 | Bloqueo con huella | Sí | Sí | Face ID | Sí | **Sí** |
 | Exportar CSV | Sí | Sí | Sí | Sí | **Sí** |
@@ -43,9 +47,18 @@ Comparación con las apps de presupuesto premium más usadas (2026) para decidir
 - Aviso cuando una suscripción sube de precio.
 - Deshacer y papelera para lo borrado por error.
 
-## Pendiente
+## Dónde estamos frente a las premium (evaluación honesta)
 
-- Varias metas de ahorro.
-- Dividir un gasto en varias categorías.
+**A la par o mejor** en lo que importa para un uso personal diario: captura automática sin tocar nada, presupuesto por quincena, ritmo y proyección que descuentan lo apartado, topes con alertas, recurrentes con aviso de subidas, metas, división de gastos, deuda de la tarjeta, widget, huella, modo privado, exportar, buscar, deshacer, y funciona sin conexión. Además lee el Banco Popular, que ninguna de las grandes lee.
+
+**Todavía por debajo** y sin planes cercanos:
+
+- **Probada en teléfono real:** solo se ha probado en un emulador de CI (instalación limpia, actualización sobre la versión anterior, capturas y cierres inesperados). Falta uso real durante varias quincenas.
+- **Otras cuentas del banco** (ahorros, préstamos) y patrimonio neto: solo se sigue la tarjeta y las metas.
+- **Presupuesto con arrastre** (lo que sobra de una categoría pasa a la siguiente quincena, como en YNAB): no existe.
+- **Varios usuarios** o presupuesto compartido, etiquetas, adjuntar recibos: no existen.
+- **Solo Android** y un solo banco principal más PayPal: otro banco exige un parser nuevo.
+
+Conclusión: en funciones de uso diario está al nivel de las premium; en madurez (pruebas en dispositivos reales, otros bancos) todavía no.
 
 Fuentes: [NerdWallet, mejores apps de presupuesto 2026](https://www.nerdwallet.com/finance/learn/best-budget-apps), [Engadget](https://www.engadget.com/best-budgeting-apps-120036303.html), [Copilot en la App Store](https://apps.apple.com/us/app/id1447330651), [Panel de Copilot](https://intercom.help/copilotmoney/en/articles/6045480-dashboard-tab-overview), [The Penny Hoarder, reseña de Copilot](https://www.thepennyhoarder.com/budgeting/budgeting-copilot-money-review/).
