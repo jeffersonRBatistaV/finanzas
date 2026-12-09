@@ -136,10 +136,15 @@ class Repositorio(
     suspend fun guardarConfig(clave: String, valor: String) =
         db.config().guardar(listOf(ConfigValor(clave, valor, ahora(), pendiente = true)))
 
-    suspend fun aportarAhorro(montoCentavos: Long, fecha: LocalDate, nota: String = "") =
+    suspend fun aportarAhorro(montoCentavos: Long, fecha: LocalDate, nota: String = "", metaId: String = com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) =
         db.aportes().guardar(
-            listOf(AporteAhorro(UUID.randomUUID().toString(), fecha.toString(), montoCentavos, nota, ahora(), pendiente = true)),
+            listOf(AporteAhorro(UUID.randomUUID().toString(), fecha.toString(), montoCentavos, nota, ahora(), pendiente = true, metaId = metaId)),
         )
+
+    val metas = db.metas().observar()
+
+    suspend fun guardarMeta(m: com.jeffersonbatista.finanzas.data.local.Meta) =
+        db.metas().guardar(listOf(m.copy(actualizado = ahora(), pendiente = true)))
 
     suspend fun transaccionesSinAlertar(): List<Transaccion> = db.transacciones().sinAlertar()
 
@@ -177,6 +182,7 @@ class Repositorio(
             db.cortes().guardar(c.cortes.filter { f -> db.cortes().pendientes().none { it.id == f.id } })
             db.aportes().guardar(c.aportes.filter { f -> db.aportes().pendientes().none { it.id == f.id } })
             db.config().guardar(c.config.filter { f -> db.config().pendientes().none { it.id == f.id } })
+            db.metas().guardar(c.metas.filter { f -> db.metas().pendientes().none { it.id == f.id } })
         }
         prefs.ultimaSync = r.ahora
         prefs.ponerEstadoSync("Sincronizado " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM, h:mm a")))
@@ -191,9 +197,10 @@ class Repositorio(
             cortes = db.cortes().pendientes(),
             aportes = db.aportes().pendientes(),
             config = db.config().pendientes(),
+            metas = db.metas().pendientes(),
         )
         val total = cambios.categorias.size + cambios.reglas.size + cambios.transacciones.size +
-            cambios.cortes.size + cambios.aportes.size + cambios.config.size
+            cambios.cortes.size + cambios.aportes.size + cambios.config.size + cambios.metas.size
         if (total == 0) return
         val r = api.subir(cambios)
 
@@ -217,6 +224,9 @@ class Repositorio(
         }
         aceptados("aportes_ahorro").let { ok ->
             cambios.aportes.filter { it.id in ok }.forEach { db.aportes().marcarEnviada(it.id, it.actualizado) }
+        }
+        aceptados("metas").let { ok ->
+            cambios.metas.filter { it.id in ok }.forEach { db.metas().marcarEnviada(it.id, it.actualizado) }
         }
         aceptados("config").let { ok ->
             cambios.config.filter { it.id in ok }.forEach { db.config().marcarEnviada(it.id, it.actualizado) }

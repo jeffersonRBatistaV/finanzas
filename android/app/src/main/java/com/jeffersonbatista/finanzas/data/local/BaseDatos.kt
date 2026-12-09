@@ -145,9 +145,36 @@ interface ConfigDao {
     suspend fun guardar(filas: List<ConfigValor>)
 }
 
+@Dao
+interface MetaDao {
+    @Query("SELECT * FROM metas WHERE borrado = 0 ORDER BY orden, nombre")
+    fun observar(): Flow<List<Meta>>
+
+    @Query("SELECT * FROM metas WHERE pendiente = 1")
+    suspend fun pendientes(): List<Meta>
+
+    @Query("UPDATE metas SET pendiente = 0 WHERE id = :id AND actualizado = :actualizado")
+    suspend fun marcarEnviada(id: String, actualizado: Long)
+
+    @Upsert
+    suspend fun guardar(filas: List<Meta>)
+}
+
+/** v2: metas de ahorro; cada aporte pertenece a una meta (antes había un solo fondo). */
+val MIGRACION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `metas` (`id` TEXT NOT NULL, `nombre` TEXT NOT NULL, " +
+                "`meta_centavos` INTEGER NOT NULL, `aporte_mensual_centavos` INTEGER NOT NULL, `orden` INTEGER NOT NULL, " +
+                "`actualizado` INTEGER NOT NULL, `borrado` INTEGER NOT NULL, `pendiente` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL("ALTER TABLE `aportes_ahorro` ADD COLUMN `meta_id` TEXT NOT NULL DEFAULT 'emergencia'")
+    }
+}
+
 @Database(
-    entities = [Categoria::class, Regla::class, Transaccion::class, CorteTarjeta::class, AporteAhorro::class, ConfigValor::class],
-    version = 1,
+    entities = [Categoria::class, Regla::class, Transaccion::class, CorteTarjeta::class, AporteAhorro::class, ConfigValor::class, Meta::class],
+    version = 2,
     exportSchema = true,
 )
 abstract class BaseDatos : RoomDatabase() {
@@ -157,9 +184,10 @@ abstract class BaseDatos : RoomDatabase() {
     abstract fun cortes(): CorteDao
     abstract fun aportes(): AporteDao
     abstract fun config(): ConfigDao
+    abstract fun metas(): MetaDao
 
     companion object {
         fun crear(context: Context): BaseDatos =
-            Room.databaseBuilder(context, BaseDatos::class.java, "finanzas.db").build()
+            Room.databaseBuilder(context, BaseDatos::class.java, "finanzas.db").addMigrations(MIGRACION_1_2).build()
     }
 }

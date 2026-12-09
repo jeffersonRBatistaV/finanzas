@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-TABLAS_SYNC = ("categorias", "reglas", "transacciones", "cortes_tarjeta", "aportes_ahorro", "config")
+TABLAS_SYNC = ("categorias", "reglas", "transacciones", "cortes_tarjeta", "aportes_ahorro", "config", "metas")
 
 
 def ahora_ms() -> int:
@@ -132,6 +132,29 @@ MIGRACIONES.append(
         clave TEXT PRIMARY KEY,
         categoria_id TEXT NOT NULL,
         creado INTEGER NOT NULL
+    );
+    """
+)
+
+# v4: varias metas de ahorro. La existente pasa a ser la meta 'emergencia'.
+MIGRACIONES.append(
+    """
+    CREATE TABLE metas (
+        id TEXT PRIMARY KEY,
+        nombre TEXT NOT NULL,
+        meta_centavos INTEGER NOT NULL,
+        aporte_mensual_centavos INTEGER NOT NULL DEFAULT 0,
+        orden INTEGER NOT NULL DEFAULT 0,
+        actualizado INTEGER NOT NULL,
+        borrado INTEGER NOT NULL DEFAULT 0
+    );
+    ALTER TABLE aportes_ahorro ADD COLUMN meta_id TEXT NOT NULL DEFAULT 'emergencia';
+    INSERT INTO metas (id, nombre, meta_centavos, aporte_mensual_centavos, orden, actualizado)
+    VALUES (
+        'emergencia', 'Fondo de emergencia',
+        COALESCE((SELECT CAST(ROUND(CAST(valor AS REAL) * 100) AS INTEGER) FROM config WHERE id = 'meta_ahorro'), 2000000),
+        COALESCE((SELECT CAST(ROUND(CAST(valor AS REAL) * 100) AS INTEGER) FROM config WHERE id = 'aporte_ahorro_mensual'), 275000),
+        0, CAST(strftime('%s', 'now') AS INTEGER) * 1000
     );
     """
 )

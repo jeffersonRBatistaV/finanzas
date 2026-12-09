@@ -29,6 +29,7 @@ data class CambiosServidor(
     @kotlinx.serialization.SerialName("cortes_tarjeta") val cortes: List<CorteTarjeta> = emptyList(),
     @kotlinx.serialization.SerialName("aportes_ahorro") val aportes: List<AporteAhorro> = emptyList(),
     val config: List<ConfigValor> = emptyList(),
+    val metas: List<com.jeffersonbatista.finanzas.data.local.Meta> = emptyList(),
 )
 
 @Serializable

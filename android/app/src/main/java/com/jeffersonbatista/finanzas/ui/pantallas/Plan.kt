@@ -38,6 +38,8 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
     val aportes by vm.aportes.collectAsStateWithLifecycle()
     val resumen = r ?: return
     var dialogo by remember { mutableStateOf<String?>(null) }
+    var aportarA by remember { mutableStateOf<String?>(null) }
+    var editando by remember { mutableStateOf<com.jeffersonbatista.finanzas.data.local.Meta?>(null) }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -69,47 +71,106 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
             OutlinedButton(onClick = { dialogo = "tarjeta" }, modifier = Modifier.fillMaxWidth()) { Text("Anotar pago (opcional)") }
         }
 
-        val a = resumen.ahorro
-        Tarjeta("Fondo de emergencia") {
-            Fila("Ahorrado", pesos(a.ahorrado), destacado = true)
-            Fila("Meta", pesos(a.meta, compacto = true))
-            LinearProgressIndicator(
-                progress = { (a.porcentaje / 100).toFloat() },
-                modifier = Modifier.fillMaxWidth().height(10.dp),
-                drawStopIndicator = {},
-            )
-            Text("${a.porcentaje.toInt()}% de la meta", style = MaterialTheme.typography.bodySmall)
-            Fila("Aporte mensual planeado", pesos(p.aporteAhorroMensual, compacto = true))
-            a.fechaEstimada?.let {
-                if (a.mesesRestantes == 0) Fila("Estado", "¡Meta alcanzada!")
-                else Fila("Llegas a la meta en", it.format(MES_ANIO))
+        val metas by vm.metas.collectAsStateWithLifecycle()
+        metas.forEach { e ->
+            val m = e.meta
+            Tarjeta(m.nombre) {
+                Fila("Ahorrado", pesos(e.ahorrado), destacado = true)
+                Fila("Meta", pesos(m.metaCentavos, compacto = true))
+                LinearProgressIndicator(
+                    progress = { (e.porcentaje / 100).toFloat() },
+                    modifier = Modifier.fillMaxWidth().height(10.dp),
+                    drawStopIndicator = {},
+                )
+                Text("${e.porcentaje.toInt()}% de la meta", style = MaterialTheme.typography.bodySmall)
+                Fila("Aporte mensual", pesos(m.aporteMensualCentavos, compacto = true))
+                when {
+                    e.mesesRestantes == 0 -> Fila("Estado", "¡Meta alcanzada!")
+                    e.fechaEstimada != null -> Fila("Llegas a la meta en", e.fechaEstimada.format(MES_ANIO))
+                }
+                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { aportarA = m.id }, modifier = Modifier.weight(1f)) { Text("Aportar") }
+                    OutlinedButton(onClick = { editando = m; dialogo = "meta" }, modifier = Modifier.weight(1f)) { Text("Editar") }
+                }
+                aportes.filter { it.metaId == m.id }.take(4)
+                    .forEach { Fila(fechaCorta(LocalDate.parse(it.fecha)), pesos(it.montoCentavos)) }
             }
+        }
+        OutlinedButton(onClick = { editando = null; dialogo = "meta" }, modifier = Modifier.fillMaxWidth()) {
+            Text("Nueva meta de ahorro")
+        }
+
+        Tarjeta("Aporte automático") {
             val config by vm.config.collectAsStateWithLifecycle()
             val automatico = config["ahorro_automatico"] != "0"
             androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Aporte automático")
                     Text(
-                        if (automatico) "Se registra solo el día ${config["dia_aporte_ahorro"] ?: "15"} de cada mes. Si un mes no aportas, bórralo."
+                        if (automatico) "El día ${config["dia_aporte_ahorro"] ?: "15"} de cada mes se registra el aporte de cada meta. Si un mes no aportas, bórralo."
                         else "Desactivado: anota tus aportes a mano.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 androidx.compose.material3.Switch(checked = automatico, onCheckedChange = { vm.guardarConfig("ahorro_automatico", if (it) "1" else "0") })
             }
-            OutlinedButton(onClick = { dialogo = "ahorro" }, modifier = Modifier.fillMaxWidth()) { Text("Anotar aporte extra") }
-            aportes.take(6).forEach { Fila(fechaCorta(LocalDate.parse(it.fecha)), pesos(it.montoCentavos)) }
         }
     }
 
+    aportarA?.let { id ->
+        val sugerido = metas.firstOrNull { it.meta.id == id }?.meta?.aporteMensualCentavos ?: 0
+        DialogoMonto("Aporte al ahorro", sugerido, cerrar = { aportarA = null }) { monto ->
+            vm.aportarAhorro(monto, LocalDate.now(), id)
+        }
+    }
     when (dialogo) {
         "tarjeta" -> DialogoMonto("Pago a la tarjeta", p.pagoTarjetaMensual, cerrar = { dialogo = null }) { monto ->
             vm.anotar("pago_tarjeta", monto, LocalDate.now(), "Pago tarjeta de crédito", null, "")
         }
-        "ahorro" -> DialogoMonto("Aporte al ahorro", p.aporteAhorroMensual, cerrar = { dialogo = null }) { monto ->
-            vm.aportarAhorro(monto, LocalDate.now())
+        "meta" -> DialogoMeta(editando, metas.size, cerrar = { dialogo = null }, borrar = { vm.borrarMeta(it) }) { nombre, meta, aporte, orden ->
+            vm.guardarMeta(editando?.id, nombre, meta, aporte, orden)
         }
     }
+}
+
+@Composable
+private fun DialogoMeta(
+    meta: com.jeffersonbatista.finanzas.data.local.Meta?,
+    cantidad: Int,
+    cerrar: () -> Unit,
+    borrar: (com.jeffersonbatista.finanzas.data.local.Meta) -> Unit,
+    guardar: (String, Long, Long, Int) -> Unit,
+) {
+    var nombre by remember { mutableStateOf(meta?.nombre ?: "") }
+    var objetivo by remember { mutableStateOf(meta?.let { (it.metaCentavos / 100).toString() } ?: "") }
+    var aporte by remember { mutableStateOf(meta?.let { (it.aporteMensualCentavos / 100).toString() } ?: "") }
+    val o = aCentavos(objetivo)
+    val a = aCentavos(aporte.ifBlank { "0" })
+    AlertDialog(
+        onDismissRequest = cerrar,
+        title = { Text(if (meta == null) "Nueva meta" else "Editar meta") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    nombre, { nombre = it }, label = { Text("Nombre (viaje, carro, estudios…)") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                CampoMonto(objetivo, { objetivo = it }, etiqueta = "Meta (RD$)")
+                CampoMonto(aporte, { aporte = it }, etiqueta = "Aporte mensual (RD$)")
+                if (meta != null && meta.id != com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) {
+                    TextButton(onClick = { borrar(meta); cerrar() }) {
+                        Text("Borrar meta", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = nombre.isNotBlank() && o != null && o > 0 && a != null,
+                onClick = { guardar(nombre, o!!, a!!, meta?.orden ?: cantidad); cerrar() },
+            ) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
+    )
 }
 
 @Composable

@@ -107,6 +107,23 @@ data class AporteAhorro(
     val actualizado: Long = 0,
     @Serializable(with = BoolFlexible::class) val borrado: Boolean = false,
     @Transient val pendiente: Boolean = false,
+    @SerialName("meta_id") @ColumnInfo(name = "meta_id", defaultValue = "emergencia") val metaId: String = META_EMERGENCIA,
+)
+
+const val META_EMERGENCIA = "emergencia"
+
+/** Meta de ahorro (fondo de emergencia, viaje, carro…). */
+@Serializable
+@Entity(tableName = "metas")
+data class Meta(
+    @PrimaryKey val id: String,
+    val nombre: String,
+    @SerialName("meta_centavos") @ColumnInfo(name = "meta_centavos") val metaCentavos: Long,
+    @SerialName("aporte_mensual_centavos") @ColumnInfo(name = "aporte_mensual_centavos") val aporteMensualCentavos: Long = 0,
+    val orden: Int = 0,
+    val actualizado: Long = 0,
+    @Serializable(with = BoolFlexible::class) val borrado: Boolean = false,
+    @Transient val pendiente: Boolean = false,
 )
 
 @Serializable

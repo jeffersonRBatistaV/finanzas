@@ -31,29 +31,38 @@ def recategorizar_otros(con: sqlite3.Connection) -> int:
 
 
 def aporte_automatico(con: sqlite3.Connection, hoy: date) -> bool:
-    """Registra el aporte mensual al ahorro el día configurado, una vez por mes.
+    """Registra el aporte mensual de cada meta el día configurado, una vez por mes.
 
-    Su id es 'auto-AAAA-MM': si lo borras, no se vuelve a crear ese mes.
-    No aporta si la meta ya está cumplida.
+    Ids: 'auto-AAAA-MM' (fondo de emergencia) y 'auto-<meta>-AAAA-MM' (las demás):
+    si borras uno, ese mes no se vuelve a crear. Una meta cumplida no recibe más.
     """
     cfg = leer_config(con)
     if cfg.get("ahorro_automatico", "0") != "1":
         return False
     try:
         dia = int(cfg.get("dia_aporte_ahorro", "15"))
-        monto = round(float(cfg.get("aporte_ahorro_mensual", "0")) * 100)
-        meta = round(float(cfg.get("meta_ahorro", "0")) * 100)
     except ValueError:
         return False
-    if monto <= 0 or hoy.day < dia:
+    if hoy.day < dia:
         return False
-    ahorrado = con.execute("SELECT COALESCE(SUM(monto_centavos), 0) FROM aportes_ahorro WHERE borrado = 0").fetchone()[0]
-    if meta > 0 and ahorrado >= meta:
-        return False
-    id_ = f"auto-{hoy:%Y-%m}"
-    with transaccion(con):
-        cur = con.execute(
-            "INSERT OR IGNORE INTO aportes_ahorro (id, fecha, monto_centavos, nota, actualizado) VALUES (?,?,?,?,?)",
-            (id_, hoy.isoformat(), min(monto, meta - ahorrado) if meta > 0 else monto, "Aporte automático", ahora_ms()),
-        )
-    return cur.rowcount > 0
+    metas = con.execute(
+        "SELECT id, meta_centavos, aporte_mensual_centavos FROM metas WHERE borrado = 0 AND aporte_mensual_centavos > 0"
+    ).fetchall()
+    creado = False
+    for m in metas:
+        ahorrado = con.execute(
+            "SELECT COALESCE(SUM(monto_centavos), 0) FROM aportes_ahorro WHERE borrado = 0 AND meta_id = ?", (m["id"],)
+        ).fetchone()[0]
+        meta, monto = m["meta_centavos"], m["aporte_mensual_centavos"]
+        if meta > 0 and ahorrado >= meta:
+            continue
+        id_ = f"auto-{hoy:%Y-%m}" if m["id"] == "emergencia" else f"auto-{m['id']}-{hoy:%Y-%m}"
+        with transaccion(con):
+            cur = con.execute(
+                "INSERT OR IGNORE INTO aportes_ahorro (id, fecha, monto_centavos, nota, meta_id, actualizado) "
+                "VALUES (?,?,?,?,?,?)",
+                (id_, hoy.isoformat(), min(monto, meta - ahorrado) if meta > 0 else monto, "Aporte automático",
+                 m["id"], ahora_ms()),
+            )
+        creado = creado or cur.rowcount > 0
+    return creado

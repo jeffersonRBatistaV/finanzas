@@ -3,6 +3,8 @@ package com.jeffersonbatista.finanzas.dominio
 import com.jeffersonbatista.finanzas.data.local.AporteAhorro
 import com.jeffersonbatista.finanzas.data.local.Categoria
 import com.jeffersonbatista.finanzas.data.local.CorteTarjeta
+import com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA
+import com.jeffersonbatista.finanzas.data.local.Meta
 import com.jeffersonbatista.finanzas.data.local.Transaccion
 import java.time.LocalDate
 import kotlin.math.ceil
@@ -26,8 +28,6 @@ data class Presupuesto(
             "apartado_quincena_15" to "Apartado del cobro del 15 (tarjeta, ahorro)",
             "apartado_quincena_30" to "Apartado del cobro del 30 (internet)",
             "pago_tarjeta_mensual" to "Pago mensual a la tarjeta",
-            "meta_ahorro" to "Meta del fondo de emergencia",
-            "aporte_ahorro_mensual" to "Aporte mensual al ahorro",
             "tasa_usd_dop" to "Tasa US$ → RD$",
             "dia_aporte_ahorro" to "Día del aporte automático al ahorro",
         )
@@ -69,6 +69,14 @@ data class EstadoTarjeta(
 data class EstadoAhorro(
     val ahorrado: Long,
     val meta: Long,
+    val porcentaje: Double,
+    val mesesRestantes: Int?,
+    val fechaEstimada: LocalDate?,
+)
+
+data class EstadoMeta(
+    val meta: Meta,
+    val ahorrado: Long,
     val porcentaje: Double,
     val mesesRestantes: Int?,
     val fechaEstimada: LocalDate?,
@@ -138,11 +146,24 @@ object Calculos {
     }
 
     fun ahorro(aportes: List<AporteAhorro>, p: Presupuesto, hoy: LocalDate): EstadoAhorro {
-        val ahorrado = aportes.filter { !it.borrado }.sumOf { it.montoCentavos }
+        val ahorrado = aportes.filter { !it.borrado && it.metaId == META_EMERGENCIA }.sumOf { it.montoCentavos }
         val falta = maxOf(p.metaAhorro - ahorrado, 0)
         val meses = if (p.aporteAhorroMensual > 0) ceil(falta.toDouble() / p.aporteAhorroMensual).toInt() else null
         val porcentaje = if (p.metaAhorro > 0) minOf(ahorrado.toDouble() / p.metaAhorro, 1.0) * 100 else 100.0
         return EstadoAhorro(ahorrado, p.metaAhorro, porcentaje, meses, meses?.let { hoy.plusMonths(it.toLong()) })
+    }
+
+    /** Estado de cada meta. Sin metas sincronizadas aún, se muestra el fondo de emergencia del presupuesto. */
+    fun metas(metas: List<Meta>, aportes: List<AporteAhorro>, p: Presupuesto, hoy: LocalDate): List<EstadoMeta> {
+        val lista = metas.filter { !it.borrado }.sortedWith(compareBy({ it.orden }, { it.nombre }))
+            .ifEmpty { listOf(Meta(META_EMERGENCIA, "Fondo de emergencia", p.metaAhorro, p.aporteAhorroMensual)) }
+        return lista.map { m ->
+            val ahorrado = aportes.filter { !it.borrado && it.metaId == m.id }.sumOf { it.montoCentavos }
+            val falta = maxOf(m.metaCentavos - ahorrado, 0)
+            val meses = if (m.aporteMensualCentavos > 0) ceil(falta.toDouble() / m.aporteMensualCentavos).toInt() else null
+            val pct = if (m.metaCentavos > 0) minOf(ahorrado.toDouble() / m.metaCentavos, 1.0) * 100 else 100.0
+            EstadoMeta(m, ahorrado, pct, if (falta == 0L) 0 else meses, meses?.let { hoy.plusMonths(it.toLong()) })
+        }
     }
 
     fun resumen(

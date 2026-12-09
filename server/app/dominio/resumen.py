@@ -149,7 +149,7 @@ def estado_ahorro(con: sqlite3.Connection, conf: dict[str, str], hoy: date) -> E
     meta = float(conf["meta_ahorro"])
     aporte = float(conf["aporte_ahorro_mensual"])
     ahorrado = con.execute(
-        "SELECT COALESCE(SUM(monto_centavos), 0) FROM aportes_ahorro WHERE borrado = 0"
+        "SELECT COALESCE(SUM(monto_centavos), 0) FROM aportes_ahorro WHERE borrado = 0 AND meta_id = 'emergencia'"
     ).fetchone()[0] / 100
     falta = max(meta - ahorrado, 0)
     meses = math.ceil(falta / aporte) if aporte > 0 else None

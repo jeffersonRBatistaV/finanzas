@@ -187,8 +187,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         repo.guardarConfig(clave, valor); cambioLocal()
     }
 
-    fun aportarAhorro(monto: Long, fecha: LocalDate) = viewModelScope.launch {
-        repo.aportarAhorro(monto, fecha); cambioLocal()
+    val metas: StateFlow<List<com.jeffersonbatista.finanzas.dominio.EstadoMeta>> =
+        combine(repo.metas, repo.aportes, repo.presupuesto) { m, a, p -> Calculos.metas(m, a, p, LocalDate.now()) }
+            .estado(emptyList())
+
+    fun guardarMeta(id: String?, nombre: String, meta: Long, aporte: Long, orden: Int) = viewModelScope.launch {
+        val nuevoId = id ?: java.util.UUID.randomUUID().toString()
+        repo.guardarMeta(com.jeffersonbatista.finanzas.data.local.Meta(nuevoId, nombre.trim(), meta, aporte, orden))
+        // El fondo de emergencia también vive en la configuración (lo usa el servidor en el resumen)
+        if (nuevoId == com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) {
+            repo.guardarConfig("meta_ahorro", (meta / 100).toString())
+            repo.guardarConfig("aporte_ahorro_mensual", (aporte / 100).toString())
+        }
+        cambioLocal()
+    }
+
+    fun borrarMeta(m: com.jeffersonbatista.finanzas.data.local.Meta) = viewModelScope.launch {
+        repo.guardarMeta(m.copy(borrado = true)); cambioLocal()
+    }
+
+    fun aportarAhorro(monto: Long, fecha: LocalDate, metaId: String = com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) = viewModelScope.launch {
+        repo.aportarAhorro(monto, fecha, metaId = metaId); cambioLocal()
     }
 
     val actualizador = app.actualizador
