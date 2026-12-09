@@ -21,6 +21,8 @@ permissions:
 jobs:
   compilar:
     runs-on: ubuntu-latest
+    outputs:
+      firmado: ${{ steps.firma.outputs.archivo != '' }}
     defaults:
       run:
         working-directory: android
@@ -74,20 +76,6 @@ jobs:
           path: android/finanzas.apk
           retention-days: 30
 
-      # La app revisa el servidor y avisa de la versión nueva. Solo APKs firmados,
-      # y solo desde main, tags o un lanzamiento manual (no desde PRs ni otras ramas).
-      - name: Publicar actualización en el servidor
-        if: >-
-          steps.firma.outputs.archivo != '' && github.event_name != 'pull_request' &&
-          (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
-        env:
-          TOKEN: ${{ secrets.ACTUALIZACION_TOKEN }}
-          SERVIDOR: https://finanzas.jeffersonbatista.lat
-        run: |
-          if [ -z "$TOKEN" ]; then echo "::warning::Falta el secreto ACTUALIZACION_TOKEN"; exit 0; fi
-          curl -fsS --retry 3 -X PUT "$SERVIDOR/app/apk" -H "Authorization: Bearer $TOKEN" -H "X-Version-Code: $VERSION_CODE" -H "X-Version-Name: $VERSION_NAME" -H "Content-Type: application/vnd.android.package-archive" --data-binary @finanzas.apk
-          echo
-
       - name: Publicar release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -110,11 +98,12 @@ jobs:
           RUN_ANTERIOR: ${{ inputs.apk_anterior_run }}
         run: |
           mkdir -p anterior
-          if [ -n "$RUN_ANTERIOR" ]; then
-            gh run download "$RUN_ANTERIOR" -R "$GITHUB_REPOSITORY" -n finanzas-apk -D anterior
+          # Por defecto, la última versión publicada (último lanzamiento manual que pasó)
+          if [ -z "$RUN_ANTERIOR" ]; then
+            RUN_ANTERIOR=$(gh run list -R "$GITHUB_REPOSITORY" -w Android -e workflow_dispatch -s success -L 1 --json databaseId -q '.[0].databaseId')
+          fi
+          if [ -n "$RUN_ANTERIOR" ] && gh run download "$RUN_ANTERIOR" -R "$GITHUB_REPOSITORY" -n finanzas-apk -D anterior; then
             mv anterior/*.apk anterior.apk
-          else
-            curl -fsS -o anterior.apk https://finanzas.jeffersonbatista.lat/app/apk || rm -f anterior.apk
           fi
           ls -l anterior.apk 2>/dev/null || echo "Sin versión anterior: solo instalación limpia"
       - name: Habilitar KVM
@@ -135,3 +124,29 @@ jobs:
           name: capturas
           path: capturas/*.png
           retention-days: 14
+
+  # Publica en el servidor solo si el emulador pasó: una versión que se cierra no llega al teléfono.
+  publicar:
+    needs: [compilar, emulador]
+    if: >-
+      needs.compilar.outputs.firmado == 'true' && github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    env:
+      VERSION_CODE: ${{ github.run_number }}
+      VERSION_NAME: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('0.1.{0}', github.run_number) }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: finanzas-apk
+      # La app revisa el servidor y avisa de la versión nueva. Solo APKs firmados,
+      # y solo desde main, tags o un lanzamiento manual (no desde PRs ni otras ramas).
+      - name: Publicar actualización en el servidor
+        env:
+          TOKEN: ${{ secrets.ACTUALIZACION_TOKEN }}
+          SERVIDOR: https://finanzas.jeffersonbatista.lat
+        run: |
+          if [ -z "$TOKEN" ]; then echo "::warning::Falta el secreto ACTUALIZACION_TOKEN"; exit 0; fi
+          curl -fsS --retry 3 -X PUT "$SERVIDOR/app/apk" -H "Authorization: Bearer $TOKEN" -H "X-Version-Code: $VERSION_CODE" -H "X-Version-Name: $VERSION_NAME" -H "Content-Type: application/vnd.android.package-archive" --data-binary @finanzas.apk
+          echo
+
