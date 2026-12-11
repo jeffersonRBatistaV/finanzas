@@ -209,7 +209,17 @@ private fun CifraGrande(centavos: Long, color: Color) {
 private fun Dato(nombre: String, valor: String, modifier: Modifier) {
     Column(modifier) {
         Text(nombre, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(valor, fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1, softWrap = false)
+        // En pantallas estrechas una cifra larga se achica en vez de cortarse
+        val medidor = androidx.compose.ui.text.rememberTextMeasurer()
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            val tam = listOf(15, 13, 11).firstOrNull { t ->
+                medidor.measure(
+                    valor, androidx.compose.ui.text.TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = t.sp),
+                    softWrap = false, maxLines = 1,
+                ).size.width <= constraints.maxWidth
+            } ?: 11
+            Text(valor, fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = tam.sp, maxLines = 1, softWrap = false)
+        }
     }
 }
 
