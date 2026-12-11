@@ -120,7 +120,7 @@ class ResumenesYSubidasTest {
         val q = Quincena.de(d("2026-12-07"))
         val txs = listOf(g("1", 1_000_000, "2026-12-01", "X", "comida"), g("2", 500_000, "2026-11-20", "Y", "comida"))
         val (titulo, texto) = com.jeffersonbatista.finanzas.notif.Resumenes.textoCierre(
-            q, txs, mapOf("comida" to "Comida"), Presupuesto(ingreso30 = 2_000_000, apartado30 = 500_000),
+            q, txs, mapOf("comida" to "Comida"), Presupuesto(ingreso30 = 2_000_000), 500_000,
         )
         assertEquals("Quincena cerrada: te sobraron RD$5,000", titulo)
         assertTrue(texto, texto.startsWith("Gastaste RD$10,000 de RD$15,000 (66%)."))
@@ -145,7 +145,7 @@ class IngresosExtraTest {
         )
         val r = Calculos.resumen(
             LocalDate.parse("2026-12-07"), listOf(Categoria("otros", "Otros")), txs, emptyList(), emptyList(),
-            Presupuesto(ingreso30 = 2_000_000, apartado30 = 0),
+            Presupuesto(ingreso30 = 2_000_000),
         )
         assertEquals(1_100_000L, r.ingresosExtra)
         assertEquals(100_000L, r.gastado)

@@ -23,6 +23,9 @@ interface CategoriaDao {
     @Query("UPDATE categorias SET pendiente = 0 WHERE id = :id AND actualizado = :actualizado")
     suspend fun marcarEnviada(id: String, actualizado: Long)
 
+    @Query("SELECT * FROM categorias WHERE id = :id")
+    suspend fun porId(id: String): Categoria?
+
     @Query("SELECT COUNT(*) FROM categorias")
     suspend fun cuantas(): Int
 
@@ -116,6 +119,9 @@ interface CorteDao {
 interface AporteDao {
     @Query("SELECT * FROM aportes_ahorro WHERE borrado = 0 ORDER BY fecha DESC")
     fun observar(): Flow<List<AporteAhorro>>
+
+    @Query("SELECT COUNT(*) FROM aportes_ahorro WHERE id = :id")
+    suspend fun existe(id: String): Int
 
     @Query("SELECT * FROM aportes_ahorro WHERE pendiente = 1")
     suspend fun pendientes(): List<AporteAhorro>

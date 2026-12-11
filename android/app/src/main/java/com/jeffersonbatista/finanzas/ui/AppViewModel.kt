@@ -1,12 +1,23 @@
 package com.jeffersonbatista.finanzas.ui
 
 import android.app.Application
+import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffersonbatista.finanzas.FinanzasApp
 import com.jeffersonbatista.finanzas.data.local.Categoria
 import com.jeffersonbatista.finanzas.data.local.Transaccion
+import com.jeffersonbatista.finanzas.dominio.AlertaInicio
+import com.jeffersonbatista.finanzas.dominio.AlertasInicio
 import com.jeffersonbatista.finanzas.dominio.Analisis
+import com.jeffersonbatista.finanzas.dominio.Compromiso
+import com.jeffersonbatista.finanzas.dominio.Compromisos
+import com.jeffersonbatista.finanzas.dominio.EstadoLimite
+import com.jeffersonbatista.finanzas.dominio.Foto
+import com.jeffersonbatista.finanzas.dominio.PagoFijo
+import com.jeffersonbatista.finanzas.dominio.Privacidad
+import com.jeffersonbatista.finanzas.dominio.RespuestaCompromiso
+import com.jeffersonbatista.finanzas.notif.Recordatorios
 import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.CambioCategoria
 import com.jeffersonbatista.finanzas.dominio.Comercio
@@ -20,12 +31,14 @@ import com.jeffersonbatista.finanzas.dominio.Quincena
 import com.jeffersonbatista.finanzas.dominio.ResumenPanel
 import com.jeffersonbatista.finanzas.sync.Sincronizacion
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -44,6 +57,12 @@ data class DatosAnalisis(
     val esActual: Boolean,
     val diario: Map<LocalDate, Long> = emptyMap(),
 )
+
+/** Lo que se muestra encima del Panel al abrir la app. */
+sealed interface ModalInicio {
+    data class Pregunta(val compromiso: Compromiso, val respuesta: RespuestaCompromiso) : ModalInicio
+    data class Alertas(val lista: List<AlertaInicio>) : ModalInicio
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -84,23 +103,93 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (cat == null) base else base.filter { t -> t.categoriaId == cat || Calculos.repartir(t).any { it.first == cat } }
     }.estado(emptyList())
 
-    val resumen: StateFlow<ResumenPanel?> = combine(
+    private val _hoy = MutableStateFlow(LocalDate.now())
+
+    /** Todos los datos juntos. Incluye el modo privado porque los textos ya llevan los montos escritos. */
+    private val foto: Flow<Foto> = combine(
         combine(repo.categorias, repo.transacciones, repo.cortes) { c, t, k -> Triple(c, t, k) },
-        repo.aportes, repo.presupuesto, _quincena,
-    ) { (cats, txs, cortes), aportes, p, q ->
-        Calculos.resumen(LocalDate.now(), cats, txs, cortes, aportes, p, q)
+        repo.aportes, repo.metas, repo.config, snapshotFlow { Privacidad.oculto },
+    ) { (cats, txs, cortes), aportes, metas, config, _ ->
+        Foto(cats, txs, cortes, aportes, metas, config)
+    }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
+
+    val resumen: StateFlow<ResumenPanel?> = combine(foto, _quincena, _hoy) { f, q, hoy -> f.resumen(hoy, q) }.estado(null)
+
+    /** Límite de gasto de hoy (siempre de la quincena actual). */
+    val limite: StateFlow<EstadoLimite?> = combine(foto, _hoy) { f, hoy -> f.limite(hoy) }.estado(null)
+
+    /** Lo apartado en la quincena actual: ahorro, tarjeta, pagos fijos y suscripciones. */
+    val compromisos: StateFlow<List<Compromiso>> = combine(foto, _hoy) { f, hoy -> f.compromisos(hoy) }.estado(emptyList())
+
+    /** Lo ya respondido desde que se abrió la app: no se vuelve a preguntar hasta la próxima vez. */
+    private val _respondidos = MutableStateFlow<Set<String>>(emptySet())
+    private val _alertasCerradas = MutableStateFlow(0)
+
+    val modal: StateFlow<ModalInicio?> = combine(
+        foto, _hoy, _respondidos, _alertasCerradas, prefs.estadoSync,
+    ) { f, hoy, respondidos, _, estadoSync ->
+        val q = Quincena.de(hoy)
+        val pregunta = Compromisos.preguntas(f.compromisos(hoy, q), f.compromisos(hoy, q.anterior()), f.config, hoy)
+            .firstOrNull { it.clave !in respondidos }
+        if (pregunta != null) {
+            return@combine ModalInicio.Pregunta(pregunta, Compromisos.leerRespuesta(f.config, pregunta.clave))
+        }
+        val vistas = prefs.alertasVistas()
+        // Con ingresos puestos, los pagos de hoy ya se preguntan: no hace falta recordarlos además
+        val recordatorios = Recordatorios.paraAviso(hoy, Recordatorios.lista(f.pagos))
+            .filter { (fecha, r) -> !f.hayIngresos || fecha != hoy || listOf("Cobro", "Revisión", "Preparar").any { r.titulo.startsWith(it) } }
+            .map { (fecha, r) -> Triple(fecha, r.titulo, r.texto) }
+        val sincroniza = !prefs.configurado || estadoSync.startsWith("Sincronizado")
+        AlertasInicio.detectar(f, hoy, System.currentTimeMillis(), prefs.ultimaSync.takeIf { !sincroniza }, recordatorios)
+            .filter { it.clave !in vistas }
+            .takeIf { it.isNotEmpty() }
+            ?.let { ModalInicio.Alertas(it) }
     }.estado(null)
 
-    val analisis: StateFlow<DatosAnalisis?> = combine(
-        repo.categorias, repo.transacciones, repo.presupuesto, _quincena, resumen,
-    ) { cats, txs, p, q, r ->
-        if (r == null) return@combine null
+    /** Cada vez que la app pasa a primer plano. */
+    fun alAbrir() {
         val hoy = LocalDate.now()
+        if (_quincena.value == Quincena.de(_hoy.value)) _quincena.value = Quincena.de(hoy)
+        _hoy.value = hoy
+        _respondidos.value = emptySet()
+    }
+
+    fun cumplir(c: Compromiso) {
+        _respondidos.value += c.clave
+        viewModelScope.launch { repo.cumplir(c, LocalDate.now()); cambioLocal() }
+    }
+
+    fun posponer(c: Compromiso) {
+        _respondidos.value += c.clave
+        viewModelScope.launch {
+            val previa = Compromisos.leerRespuesta(config.value, c.clave)
+            repo.responder(c.clave, previa.copy(pospuesto = previa.pospuesto + 1, preguntado = LocalDate.now().toString()))
+            cambioLocal()
+        }
+    }
+
+    fun noPude(c: Compromiso, razon: String) {
+        _respondidos.value += c.clave
+        viewModelScope.launch {
+            repo.responder(c.clave, Compromisos.leerRespuesta(config.value, c.clave).copy(razon = razon))
+            cambioLocal()
+        }
+    }
+
+    fun alertasVistas(alertas: List<AlertaInicio>) {
+        prefs.marcarAlertasVistas(alertas.map { it.clave }, LocalDate.now())
+        _alertasCerradas.value++
+    }
+
+    val analisis: StateFlow<DatosAnalisis?> = combine(foto, _quincena, _hoy) { f, q, hoy ->
+        val r = f.resumen(hoy, q)
+        val txs = f.transacciones
+        val p = f.presupuesto
         val ritmo = Analisis.ritmo(q, hoy, r.gastado, r.ingreso + r.ingresosExtra - r.apartado)
         val diario = Analisis.porDia(txs, q, p.tasaUsdDop)
         var suma = 0L
         val acumulado = (0 until ritmo.diasTranscurridos).map { i -> suma += diario[q.inicio.plusDays(i.toLong())] ?: 0; suma }
-        val comparacion = Analisis.comparacion(cats, txs, q, p.tasaUsdDop)
+        val comparacion = Analisis.comparacion(f.categorias, txs, q, p.tasaUsdDop)
         val recurrentes = Analisis.recurrentes(txs, p.tasaUsdDop, hoy)
         DatosAnalisis(
             r, ritmo, acumulado,
@@ -186,6 +275,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun guardarCategoria(c: Categoria) = viewModelScope.launch { repo.guardarCategoria(c); cambioLocal() }
+
+    fun crearCategoria(nombre: String, tope: Long?, comercios: List<String>) = viewModelScope.launch {
+        if (!repo.crearCategoria(nombre, tope, comercios)) _mensaje.value = "Ya existe una categoría con ese nombre."
+        cambioLocal()
+    }
+
+    fun borrarCategoria(c: Categoria) = viewModelScope.launch { repo.borrarCategoria(c); cambioLocal() }
+
+    fun guardarPagoFijo(p: PagoFijo) = viewModelScope.launch { repo.guardarPagoFijo(p); cambioLocal() }
 
     fun guardarConfig(clave: String, valor: String) = viewModelScope.launch {
         repo.guardarConfig(clave, valor); cambioLocal()

@@ -76,10 +76,66 @@ sleep 3
 sigue_viva "panel"
 captura 02-panel
 
+ver_texto() {
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null
+  grep -q "$1" "$OUT/ui.xml"
+}
+abrir() {
+  adb shell am force-stop $PKG
+  adb shell am start -W -n $PKG/.MainActivity >/dev/null
+  sleep 6
+  sigue_viva "reapertura"
+}
+# Según el día puede salir un recordatorio al entrar
+tocar_texto "Entendido" && sleep 1 || true
+
+# Modal de alertas: un gasto que pasa el tope de combustible (4,750) debe avisar al abrir, una sola vez
+ir ajustes 10-ajustes-arriba
+ir anotar 11-anotar-vacio
+tocar_texto "Monto (RD" && sleep 1 && adb shell input text 5000
+tocar_texto "Comercio" && sleep 1 && adb shell input text SHELL
+sleep 1
+captura 12-anotar-lleno
+tocar_texto "Guardar"
+sleep 3
+abrir
+captura 13-modal-alertas
+ver_texto "Pasaste el tope de Combustible" || { echo "No salió el modal del tope"; exit 1; }
+tocar_texto "Entendido"
+sleep 2
+captura 14-panel-con-gasto
+abrir
+if ver_texto "Pasaste el tope de Combustible"; then echo "El modal se repitió"; exit 1; fi
+
 ir movimientos 03-movimientos
 ir analisis 04-analisis
 ir plan 05-plan
 ir ajustes 06-ajustes
+# Crear una categoría (hay que bajar hasta su tarjeta)
+for _ in 1 2 3 4 5 6 7 8; do
+  if ver_texto "Nueva categor"; then break; fi
+  adb shell input swipe $((ANCHO / 2)) $((ALTO * 3 / 5)) $((ANCHO / 2)) $((ALTO * 2 / 5)) 400
+  sleep 1
+done
+captura 06b-categorias
+tocar_texto "Nueva categor"
+sleep 1
+tocar_texto "Nombre"
+sleep 1
+adb shell input text Mascotas
+sleep 1
+captura 06c-nueva-categoria
+tocar_texto "Guardar"
+sleep 2
+for _ in 1 2 3; do
+  if ver_texto "Mascotas"; then break; fi
+  adb shell input swipe $((ANCHO / 2)) $((ALTO * 2 / 5)) $((ANCHO / 2)) $((ALTO * 3 / 5)) 400
+  sleep 1
+done
+ver_texto "Mascotas" || { echo "No se creó la categoría"; exit 1; }
+captura 06d-categoria-creada
+
 ir anotar 07-anotar
 adb shell input keyevent KEYCODE_BACK
 sleep 1

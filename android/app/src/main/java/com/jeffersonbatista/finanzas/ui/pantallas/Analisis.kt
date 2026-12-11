@@ -51,6 +51,7 @@ fun corto(centavos: Long): String {
 fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
     val a by vm.analisis.collectAsStateWithLifecycle()
     val q by vm.quincena.collectAsStateWithLifecycle()
+    val limite by vm.limite.collectAsStateWithLifecycle()
     val datos = a ?: return
     val r = datos.resumen
     val indice = r.categorias.mapIndexed { i, e -> e.categoria.id to i }.toMap()
@@ -89,7 +90,7 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
             Tarjeta("Ritmo de la quincena") {
                 val rt = datos.ritmo
                 if (rt.gastable <= 0) {
-                    Text("Pon tus ingresos en Ajustes → Presupuesto para ver el ritmo.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Pon tus ingresos en Ajustes para ver el ritmo.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
                     LineaRitmo(datos.acumulado, rt.diasTotales, rt.gastable)
                     Text(
@@ -97,7 +98,10 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (datos.esActual) {
-                        Fila("Puedes gastar por día", pesos(rt.porDia, compacto = true), destacado = true)
+                        limite?.takeIf { it.activo }?.let { l ->
+                            Fila("Tu límite de hoy", pesos(l.limiteHoy, compacto = true), destacado = true)
+                            if (l.racha > 0) Fila("Días seguidos dentro del límite", "${l.racha}")
+                        }
                         Fila("Días que faltan", "${rt.diasRestantes}")
                         Fila("Cierre proyectado", pesos(rt.proyeccion, compacto = true))
                     } else {

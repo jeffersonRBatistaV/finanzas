@@ -38,10 +38,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jeffersonbatista.finanzas.data.local.Categoria
 import com.jeffersonbatista.finanzas.dominio.Presupuesto
 import com.jeffersonbatista.finanzas.dominio.aCentavos
-import com.jeffersonbatista.finanzas.dominio.centavosEnPesos
 import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.notif.puedeNotificar
 import com.jeffersonbatista.finanzas.ui.AppViewModel
@@ -49,12 +47,10 @@ import com.jeffersonbatista.finanzas.ui.AppViewModel
 @Composable
 fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotificaciones: () -> Unit) {
     val context = LocalContext.current
-    val cats by vm.categorias.collectAsStateWithLifecycle()
     val config by vm.config.collectAsStateWithLifecycle()
     val estado by vm.prefs.estadoSync.collectAsStateWithLifecycle()
     var url by remember { mutableStateOf(vm.prefs.servidor) }
     var token by remember { mutableStateOf("") }
-    var editandoCat by remember { mutableStateOf<Categoria?>(null) }
     var editandoClave by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -107,28 +103,9 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
             OutlinedButton(onClick = { vm.exportarCsv { context.startActivity(it) } }) { Text("Exportar movimientos (CSV)") }
         }
 
-        Tarjeta("Topes por quincena") {
-            Text("Toca una categoría para cambiar su tope.", style = MaterialTheme.typography.bodySmall)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Arrastrar sobrantes")
-                    Text(
-                        "Lo que no gastes de un tope se suma al de la quincena siguiente (solo la anterior). Apagado: cada quincena empieza con su tope normal.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                androidx.compose.material3.Switch(
-                    checked = config["arrastre_sobrantes"] == "1",
-                    onCheckedChange = { vm.guardarConfig("arrastre_sobrantes", if (it) "1" else "0") },
-                )
-            }
-            cats.forEach { c ->
-                Row(Modifier.fillMaxWidth().clickable { editandoCat = c }.padding(vertical = 6.dp)) {
-                    Text(c.nombre, Modifier.weight(1f))
-                    Text(c.topeCentavos?.let { pesos(it, compacto = true) } ?: "Sin tope", color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
+        TarjetaCategorias(vm)
+
+        TarjetaPagosFijos(vm)
 
         Tarjeta("Presupuesto") {
             Presupuesto.CLAVES.forEach { (clave, nombre) ->
@@ -138,7 +115,7 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
                     Text(
                         when {
                             v == null -> "—"
-                            clave == "tasa_usd_dop" || clave == "dia_aporte_ahorro" -> v
+                            clave == "tasa_usd_dop" -> v
                             else -> aCentavos(v)?.let { pesos(it, compacto = true) } ?: v
                         },
                         color = MaterialTheme.colorScheme.primary,
@@ -208,15 +185,6 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
         }
     }
 
-    editandoCat?.let { c ->
-        DialogoValor(
-            "Tope de ${c.nombre}", centavosEnPesos(c.topeCentavos), "Vacío = sin tope",
-            cerrar = { editandoCat = null },
-        ) { texto ->
-            val tope = if (texto.isBlank()) null else aCentavos(texto) ?: return@DialogoValor false
-            vm.guardarCategoria(c.copy(topeCentavos = tope)); true
-        }
-    }
     editandoClave?.let { clave ->
         DialogoValor(
             Presupuesto.CLAVES[clave] ?: clave, config[clave].orEmpty(), null,

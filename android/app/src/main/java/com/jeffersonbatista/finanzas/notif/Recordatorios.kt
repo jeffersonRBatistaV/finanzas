@@ -8,13 +8,17 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.jeffersonbatista.finanzas.FinanzasApp
 import com.jeffersonbatista.finanzas.R
+import com.jeffersonbatista.finanzas.dominio.PagoFijo
+import com.jeffersonbatista.finanzas.dominio.PagosFijos
+import com.jeffersonbatista.finanzas.dominio.pesos
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** Recordatorios fijos del plan (sección 6.5). Día ULTIMO = último día del mes. */
+/** Recordatorio mensual. Día ULTIMO = último día del mes. */
 data class Recordatorio(val clave: String, val dia: Int, val hora: LocalTime, val titulo: String, val texto: String)
 
 object Recordatorios {
@@ -22,14 +26,17 @@ object Recordatorios {
     private val MANANA = LocalTime.of(9, 0)
     private val TARDE = LocalTime.of(17, 30)
 
-    val LISTA: List<Recordatorio> = buildList {
+    /** Los de cada pago fijo más los de cobro, tarjeta y ahorro. */
+    fun lista(pagos: List<PagoFijo> = PagosFijos.desde(emptyMap())): List<Recordatorio> = buildList {
         for ((i, h) in listOf(MANANA, TARDE).withIndex()) {
-            add(Recordatorio("internet-$i", 4, h, "Pagar internet", "Hoy toca pagar el internet (RD$1,500)."))
+            pagos.forEach { p ->
+                add(Recordatorio("${p.id}-$i", p.dia, h, "Pagar ${p.nombre.lowercase()}", "Toca pagar ${p.nombre.lowercase()}: ${pesos(p.montoCentavos, compacto = true)}."))
+            }
             add(Recordatorio("tarjeta-preparar-$i", 20, h, "Preparar pago de la tarjeta", "Separa el pago de la tarjeta de crédito."))
             add(Recordatorio("tarjeta-limite-$i", 24, h, "Fecha límite de la tarjeta", "Hoy vence el pago de la tarjeta."))
         }
         add(Recordatorio("cobro-15", 15, TARDE, "Cobro del 15", "Separa el pago de la tarjeta y el ahorro."))
-        add(Recordatorio("ahorro-16", 16, TARDE, "Ahorro del mes", "La app anotó tu aporte al ahorro. Si este mes no lo hiciste, bórralo en Plan."))
+        add(Recordatorio("ahorro-16", 16, TARDE, "¿Ya ahorraste?", "Abre la app y confirma que moviste tu ahorro."))
         add(Recordatorio("cobro-30", 30, TARDE, "Cobro del 30", "Separa el dinero de los gastos y revisa la quincena."))
         add(Recordatorio("revision-mes", ULTIMO, TARDE, "Revisión mensual", "Revisa los gastos del mes por categoría."))
     }
@@ -48,7 +55,7 @@ object Recordatorios {
 
     fun programarTodos(context: Context) {
         val ahora = LocalDateTime.now()
-        LISTA.forEach { programar(context, it, proxima(it, ahora)) }
+        lista((context.applicationContext as FinanzasApp).prefs.pagosFijos).forEach { programar(context, it, proxima(it, ahora)) }
     }
 
     private fun programar(context: Context, r: Recordatorio, cuando: LocalDateTime) {
@@ -68,7 +75,7 @@ object Recordatorios {
     }
 
     fun disparar(context: Context, clave: String) {
-        val r = LISTA.firstOrNull { it.clave == clave } ?: return
+        val r = lista((context.applicationContext as FinanzasApp).prefs.pagosFijos).firstOrNull { it.clave == clave } ?: return
         if (puedeNotificar(context)) {
             val n = NotificationCompat.Builder(context, Canales.RECORDATORIOS)
                 .setSmallIcon(R.drawable.ic_notif)
@@ -89,16 +96,16 @@ object Recordatorios {
     }
 
     /** Recordatorios que tocan hoy o mañana (uno por título), para el aviso al abrir la app. */
-    fun paraAviso(hoy: LocalDate): List<Pair<LocalDate, Recordatorio>> =
-        LISTA.map { proxima(it, hoy.atStartOfDay()).toLocalDate() to it }
+    fun paraAviso(hoy: LocalDate, lista: List<Recordatorio> = lista()): List<Pair<LocalDate, Recordatorio>> =
+        lista.map { proxima(it, hoy.atStartOfDay()).toLocalDate() to it }
             .filter { !it.first.isAfter(hoy.plusDays(1)) }
             .distinctBy { it.second.titulo }
             .sortedBy { it.first }
 
-    fun proximosDesde(hoy: LocalDate, cantidad: Int = 4): List<Pair<LocalDateTime, Recordatorio>> {
+    fun proximosDesde(hoy: LocalDate, cantidad: Int = 4, lista: List<Recordatorio> = lista()): List<Pair<LocalDateTime, Recordatorio>> {
         val desde = hoy.atStartOfDay()
         // Los recordatorios de mañana y tarde del mismo día cuentan como uno.
-        return LISTA.map { proxima(it, desde) to it }
+        return lista.map { proxima(it, desde) to it }
             .distinctBy { it.second.titulo to it.first.toLocalDate() }
             .sortedBy { it.first }
             .take(cantidad)

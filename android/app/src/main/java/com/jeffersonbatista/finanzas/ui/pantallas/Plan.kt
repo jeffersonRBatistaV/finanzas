@@ -100,20 +100,10 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
             Text("Nueva meta de ahorro")
         }
 
-        Tarjeta("Aporte automático") {
-            val config by vm.config.collectAsStateWithLifecycle()
-            val automatico = config["ahorro_automatico"] != "0"
-            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        if (automatico) "El día ${config["dia_aporte_ahorro"] ?: "15"} de cada mes se registra el aporte de cada meta. Si un mes no aportas, bórralo."
-                        else "Desactivado: anota tus aportes a mano.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                androidx.compose.material3.Switch(checked = automatico, onCheckedChange = { vm.guardarConfig("ahorro_automatico", if (it) "1" else "0") })
-            }
-        }
+        Text(
+            "Cada vez que cobras, la app aparta la mitad del aporte mensual de cada meta y te pide confirmar que lo moviste.",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 
     aportarA?.let { id ->

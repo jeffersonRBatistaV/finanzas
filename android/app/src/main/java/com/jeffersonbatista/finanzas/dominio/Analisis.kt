@@ -147,7 +147,7 @@ object Analisis {
         if (ritmo.gastable > 0 && ritmo.diasTranscurridos in 2 until ritmo.diasTotales) {
             val dif = ritmo.proyeccion - ritmo.gastable
             if (dif > 0) {
-                h += Hallazgo("A este ritmo te pasarás por ${pesos(dif, compacto = true)} al cierre. Puedes gastar ${pesos(ritmo.porDia, compacto = true)} por día.", Tono.ALERTA)
+                h += Hallazgo("A este ritmo te pasarás por ${pesos(dif, compacto = true)} al cierre.", Tono.ALERTA)
             } else {
                 h += Hallazgo("Vas bien: a este ritmo cerrarás con ${pesos(-dif, compacto = true)} de sobra.", Tono.BUENO)
             }

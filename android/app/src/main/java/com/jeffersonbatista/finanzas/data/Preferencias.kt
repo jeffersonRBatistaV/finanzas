@@ -1,6 +1,8 @@
 package com.jeffersonbatista.finanzas.data
 
 import android.content.Context
+import com.jeffersonbatista.finanzas.dominio.PagoFijo
+import com.jeffersonbatista.finanzas.dominio.PagosFijos
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,6 +60,25 @@ class Preferencias(context: Context) {
         val recortado = if (previos.size > 60) previos.sorted().takeLast(60).toSet() else previos
         sp.edit().putStringSet("avisados", recortado).apply()
     }
+
+    /** Alertas del modal de inicio ya vistas, con su fecha ("AAAA-MM-DD|clave") para poder limpiarlas. */
+    fun alertasVistas(): Set<String> =
+        sp.getStringSet("alertas_vistas", emptySet())!!.map { it.substringAfter('|') }.toSet()
+
+    fun marcarAlertasVistas(claves: List<String>, hoy: java.time.LocalDate) {
+        val desde = hoy.minusDays(45).toString()
+        val vigentes = sp.getStringSet("alertas_vistas", emptySet())!!.filter { it.substringBefore('|') >= desde }
+        sp.edit().putStringSet("alertas_vistas", (vigentes + claves.map { "$hoy|$it" }).toSet()).apply()
+    }
+
+    var aporteAutomaticoApagado: Boolean
+        get() = sp.getBoolean("aporte_automatico_apagado", false)
+        set(v) = sp.edit().putBoolean("aporte_automatico_apagado", v).apply()
+
+    /** Copia de los pagos fijos para programar sus alarmas sin abrir la base de datos. */
+    var pagosFijos: List<PagoFijo>
+        get() = sp.getStringSet("pagos_fijos", null)?.mapNotNull { PagosFijos.leer(it) } ?: PagosFijos.desde(emptyMap())
+        set(v) = sp.edit().putStringSet("pagos_fijos", v.map { PagosFijos.escribir(it) }.toSet()).apply()
 
     var bienvenidaVista: Boolean
         get() = sp.getBoolean("bienvenida_vista", false)

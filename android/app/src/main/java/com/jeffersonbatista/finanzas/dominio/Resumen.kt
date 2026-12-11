@@ -16,8 +16,6 @@ import kotlin.math.roundToLong
 data class Presupuesto(
     val ingreso15: Long = 0,
     val ingreso30: Long = 0,
-    val apartado15: Long = 0,
-    val apartado30: Long = 0,
     val pagoTarjetaMensual: Long = 12_000_00,
     val metaAhorro: Long = 20_000_00,
     val aporteAhorroMensual: Long = 2_750_00,
@@ -29,11 +27,8 @@ data class Presupuesto(
         val CLAVES = mapOf(
             "ingreso_quincena_15" to "Ingreso del día 15",
             "ingreso_quincena_30" to "Ingreso del día 30",
-            "apartado_quincena_15" to "Apartado del cobro del 15 (tarjeta, ahorro)",
-            "apartado_quincena_30" to "Apartado del cobro del 30 (internet)",
             "pago_tarjeta_mensual" to "Pago mensual a la tarjeta",
-            "tasa_usd_dop" to "Tasa US$ → RD$",
-            "dia_aporte_ahorro" to "Día del aporte automático al ahorro",
+            "tasa_usd_dop" to "Pesos por cada dólar",
         )
 
         fun desde(config: Map<String, String>): Presupuesto {
@@ -42,8 +37,6 @@ data class Presupuesto(
             return Presupuesto(
                 ingreso15 = c("ingreso_quincena_15", d.ingreso15),
                 ingreso30 = c("ingreso_quincena_30", d.ingreso30),
-                apartado15 = c("apartado_quincena_15", d.apartado15),
-                apartado30 = c("apartado_quincena_30", d.apartado30),
                 pagoTarjetaMensual = c("pago_tarjeta_mensual", d.pagoTarjetaMensual),
                 metaAhorro = c("meta_ahorro", d.metaAhorro),
                 aporteAhorroMensual = c("aporte_ahorro_mensual", d.aporteAhorroMensual),
@@ -217,11 +210,12 @@ object Calculos {
         aportes: List<AporteAhorro>,
         p: Presupuesto,
         quincena: Quincena = Quincena.de(hoy),
+        /** Lo que ya tiene dueño: ahorro, tarjeta y pagos que aún no son un gasto (ver [Compromisos]). */
+        apartado: Long = 0,
     ): ResumenPanel {
         val estados = estadoCategorias(cats, txs, quincena, p.tasaUsdDop, p.arrastre)
         val gastado = estados.sumOf { it.gastadoCentavos }
         val ingreso = if (quincena.diaCobro == 15) p.ingreso15 else p.ingreso30
-        val apartado = if (quincena.diaCobro == 15) p.apartado15 else p.apartado30
         val sinCategoria = txs.count {
             cuenta(it) && it.tipo == "gasto" && it.categoriaId == CATEGORIA_POR_DEFECTO &&
                 !it.categoriaManual && quincena.contiene(LocalDate.parse(it.fecha))

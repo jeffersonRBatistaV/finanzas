@@ -29,6 +29,7 @@ object Canales {
     const val SIN_CATEGORIA = "sin_categoria"
     const val ACTUALIZACIONES = "actualizaciones"
     const val RESUMENES = "resumenes"
+    const val LIMITE = "limite_diario"
 
     fun crear(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
@@ -40,6 +41,7 @@ object Canales {
                     vibrationPattern = longArrayOf(0, 400, 200, 400, 200, 400)
                 },
                 NotificationChannel(TOPE_AVISO, "Tope al 80%", NotificationManager.IMPORTANCE_DEFAULT),
+                NotificationChannel(LIMITE, "Límite diario", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(RECORDATORIOS, "Recordatorios de pagos", NotificationManager.IMPORTANCE_HIGH),
                 NotificationChannel(SIN_CATEGORIA, "Gastos sin categoría", NotificationManager.IMPORTANCE_LOW),
                 NotificationChannel(RESUMENES, "Resúmenes de quincena y semana", NotificationManager.IMPORTANCE_DEFAULT),
@@ -82,8 +84,21 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
             val cats = (if (presupuesto.arrastre) Calculos.conArrastre(listaCats, todas, q, tasa) else listaCats).associateBy { it.id }
             nuevas.filter { it.tipo == "gasto" && Calculos.cuenta(it) && q.contiene(LocalDate.parse(it.fecha)) }
                 .forEach { t -> evaluar(t, todas, cats, q, tasa) }
+            if (nuevas.any { it.tipo == "gasto" && Calculos.cuenta(it) && it.fecha == hoy.toString() }) avisarLimite(hoy)
         }
         repo.marcarAlertadas(nuevas.map { it.id })
+    }
+
+    /** Tras una compra de hoy que pasa el límite del día, dice cuánto baja el de mañana. */
+    private suspend fun avisarLimite(hoy: LocalDate) {
+        val l = repo.foto().limite(hoy)
+        if (!l.pasado) return
+        val manana = if (l.diasRestantes > 1) " Mañana puedes gastar ${pesos(l.limiteManana, compacto = true)}." else ""
+        notificar(Canales.LIMITE, ID_LIMITE, "Te pasaste del límite de hoy", "Por ${pesos(-l.quedaHoy, compacto = true)}.$manana")
+    }
+
+    private companion object {
+        const val ID_LIMITE = 8201
     }
 
     private fun evaluar(

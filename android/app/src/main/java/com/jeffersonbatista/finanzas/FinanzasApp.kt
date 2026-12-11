@@ -13,6 +13,8 @@ import com.jeffersonbatista.finanzas.sync.Sincronizacion
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** Contenedor de dependencias de la app (sin framework de inyección: son pocas piezas). */
@@ -41,6 +43,13 @@ class FinanzasApp : Application() {
         Canales.crear(this)
         Recordatorios.programarTodos(this)
         Sincronizacion.programarPeriodica(this)
-        scope.launch { repo.asegurarSemilla() }
+        scope.launch {
+            repo.asegurarSemilla()
+            repo.apagarAporteAutomatico()
+            repo.config.map { com.jeffersonbatista.finanzas.dominio.PagosFijos.desde(it) }.distinctUntilChanged().collect {
+                prefs.pagosFijos = it
+                Recordatorios.programarTodos(this@FinanzasApp)
+            }
+        }
     }
 }

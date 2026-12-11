@@ -34,8 +34,6 @@ fun PantallaBienvenida(vm: AppViewModel, terminar: () -> Unit) {
     var avanzado by remember { mutableStateOf(false) }
     var ingreso15 by remember { mutableStateOf("") }
     var ingreso30 by remember { mutableStateOf("") }
-    var apartado15 by remember { mutableStateOf("") }
-    var apartado30 by remember { mutableStateOf("") }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -61,19 +59,16 @@ fun PantallaBienvenida(vm: AppViewModel, terminar: () -> Unit) {
 
             Text("2. Tus cobros", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Lo apartado es lo que separas apenas cobras (tarjeta, ahorro, internet). El resto es lo que puedes gastar.",
+                "La app aparta sola tu ahorro y tus pagos, y te dice cuánto puedes gastar cada día.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             CampoMonto(ingreso15, { ingreso15 = it }, "Cobro del 15 (RD$)")
-            CampoMonto(apartado15, { apartado15 = it }, "Apartado del cobro del 15 (RD$)")
             CampoMonto(ingreso30, { ingreso30 = it }, "Cobro del 30 (RD$)")
-            CampoMonto(apartado30, { apartado30 = it }, "Apartado del cobro del 30 (RD$)")
 
             Button(
                 onClick = {
                     mapOf(
                         "ingreso_quincena_15" to ingreso15, "ingreso_quincena_30" to ingreso30,
-                        "apartado_quincena_15" to apartado15, "apartado_quincena_30" to apartado30,
                     ).forEach { (clave, texto) ->
                         if (aCentavos(texto) != null) vm.guardarConfig(clave, texto.replace(",", ""))
                     }

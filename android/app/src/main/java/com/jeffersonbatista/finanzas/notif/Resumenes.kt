@@ -8,6 +8,7 @@ import com.jeffersonbatista.finanzas.R
 import com.jeffersonbatista.finanzas.data.local.Transaccion
 import com.jeffersonbatista.finanzas.dominio.Analisis
 import com.jeffersonbatista.finanzas.dominio.Calculos
+import com.jeffersonbatista.finanzas.dominio.EstadoLimite
 import com.jeffersonbatista.finanzas.dominio.Presupuesto
 import com.jeffersonbatista.finanzas.dominio.Quincena
 import com.jeffersonbatista.finanzas.dominio.pesos
@@ -24,9 +25,8 @@ import java.time.temporal.IsoFields
 object Resumenes {
 
     /** Texto del cierre de una quincena (puro, para poder probarlo). */
-    fun textoCierre(q: Quincena, txs: List<Transaccion>, cats: Map<String, String>, p: Presupuesto): Pair<String, String> {
+    fun textoCierre(q: Quincena, txs: List<Transaccion>, cats: Map<String, String>, p: Presupuesto, apartado: Long = 0): Pair<String, String> {
         val ingreso = (if (q.diaCobro == 15) p.ingreso15 else p.ingreso30) + Calculos.ingresosExtra(txs, q, p.tasaUsdDop)
-        val apartado = if (q.diaCobro == 15) p.apartado15 else p.apartado30
         val gastado = maxOf(Analisis.totalDe(txs, q, p.tasaUsdDop), 0)
         val gastable = ingreso - apartado
         val titulo = when {
@@ -47,7 +47,7 @@ object Resumenes {
         return titulo to texto.trim()
     }
 
-    fun textoSemana(hoy: LocalDate, txs: List<Transaccion>, cats: Map<String, String>, p: Presupuesto): Pair<String, String> {
+    fun textoSemana(hoy: LocalDate, txs: List<Transaccion>, cats: Map<String, String>, p: Presupuesto, limite: EstadoLimite? = null): Pair<String, String> {
         val desde = hoy.minusDays(6)
         val semana = txs.filter {
             Calculos.cuenta(it) && it.tipo == "gasto" && !LocalDate.parse(it.fecha).isBefore(desde) && !LocalDate.parse(it.fecha).isAfter(hoy)
@@ -57,15 +57,11 @@ object Resumenes {
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, l) -> l.sum() }
             .maxByOrNull { it.value }
-        val q = Quincena.de(hoy)
-        val ingreso = (if (q.diaCobro == 15) p.ingreso15 else p.ingreso30) + Calculos.ingresosExtra(txs, q, p.tasaUsdDop)
-        val apartado = if (q.diaCobro == 15) p.apartado15 else p.apartado30
-        val ritmo = Analisis.ritmo(q, hoy, maxOf(Analisis.totalDe(txs, q, p.tasaUsdDop), 0), ingreso - apartado)
         val titulo = "Tu semana: ${pesos(total, compacto = true)} en ${semana.size} gasto(s)"
         val partes = mutableListOf<String>()
         mayor?.let { partes += "Donde más: ${cats[it.key] ?: it.key} (${pesos(it.value, compacto = true)})." }
-        if (ritmo.gastable > 0 && ritmo.diasRestantes > 0) {
-            partes += "Te quedan ${pesos(ritmo.porDia, compacto = true)} por día hasta el cobro."
+        if (limite != null && limite.activo && limite.diasRestantes > 1) {
+            partes += "Mañana puedes gastar ${pesos(limite.limiteManana, compacto = true)}."
         }
         return titulo to partes.joinToString(" ")
     }
@@ -82,15 +78,14 @@ object Resumenes {
         }
         val avisos = mutableListOf<Triple<String, Int, Pair<String, String>>>()
         if (cerrada != null && !prefs.yaAvisado("cierre-${cerrada.inicio}")) {
-            val txs = app.repo.todasLasTransacciones()
-            val cats = app.repo.todasLasCategorias().associate { it.id to it.nombre }
-            avisos += Triple("cierre-${cerrada.inicio}", 8101, textoCierre(cerrada, txs, cats, app.repo.presupuestoActual()))
+            val f = app.repo.foto()
+            val apartado = f.compromisos(hoy, cerrada).sumOf { it.apartado }
+            avisos += Triple("cierre-${cerrada.inicio}", 8101, textoCierre(cerrada, f.transacciones, f.categorias.associate { it.id to it.nombre }, f.presupuesto, apartado))
         }
         val semana = "semana-${hoy.get(IsoFields.WEEK_BASED_YEAR)}-${hoy.get(IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
         if (hoy.dayOfWeek == DayOfWeek.SUNDAY && ahora.hour >= 18 && !prefs.yaAvisado(semana)) {
-            val txs = app.repo.todasLasTransacciones()
-            val cats = app.repo.todasLasCategorias().associate { it.id to it.nombre }
-            avisos += Triple(semana, 8102, textoSemana(hoy, txs, cats, app.repo.presupuestoActual()))
+            val f = app.repo.foto()
+            avisos += Triple(semana, 8102, textoSemana(hoy, f.transacciones, f.categorias.associate { it.id to it.nombre }, f.presupuesto, f.limite(hoy)))
         }
         avisos.forEach { (clave, id, contenido) ->
             prefs.marcarAvisado(clave)

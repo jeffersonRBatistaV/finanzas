@@ -139,7 +139,7 @@ class ResumenTest {
         Transaccion(id = id, tipo = tipo, montoCentavos = monto, moneda = moneda, fecha = fecha, categoriaId = cat, duplicadoDe = dup)
 
     @Test fun calculaPanel() {
-        val p = Presupuesto(ingreso30 = 2_000_000, apartado30 = 150_000)
+        val p = Presupuesto(ingreso30 = 2_000_000)
         val txs = listOf(
             tx("1", "gasto", 400_000, "2026-12-01"),
             tx("2", "gasto", 400_000, "2026-12-01", dup = "1"),           // duplicado: no cuenta
@@ -149,7 +149,7 @@ class ResumenTest {
             tx("6", "gasto", 1_000, "2026-12-05", cat = "otros", moneda = "USD"), // US$10 = RD$620
             tx("7", "gasto", 50_000, "2026-11-20"),                         // otra quincena
         )
-        val r = Calculos.resumen(d("2026-12-07"), cats, txs, emptyList(), emptyList(), p)
+        val r = Calculos.resumen(d("2026-12-07"), cats, txs, emptyList(), emptyList(), p, apartado = 150_000)
         val porId = r.categorias.associateBy { it.categoria.id }
         assertEquals(400_000L, porId["combustible"]!!.gastadoCentavos)
         assertEquals(Nivel.AVISO, porId["combustible"]!!.nivel)
@@ -182,11 +182,11 @@ class ResumenTest {
 
 class RecordatoriosTest {
     @Test fun proximaFecha() {
-        val internet = Recordatorios.LISTA.first { it.clave == "internet-0" }
+        val internet = Recordatorios.lista().first { it.clave == "internet-0" }
         assertEquals(LocalDateTime.parse("2027-01-04T09:00"), Recordatorios.proxima(internet, LocalDateTime.parse("2026-12-07T10:00")))
-        val cobro30 = Recordatorios.LISTA.first { it.clave == "cobro-30" }
+        val cobro30 = Recordatorios.lista().first { it.clave == "cobro-30" }
         assertEquals(LocalDateTime.parse("2027-02-28T17:30"), Recordatorios.proxima(cobro30, LocalDateTime.parse("2027-02-01T00:00")))
-        val ultimo = Recordatorios.LISTA.first { it.clave == "revision-mes" }
+        val ultimo = Recordatorios.lista().first { it.clave == "revision-mes" }
         assertEquals(LocalDateTime.parse("2026-12-31T17:30"), Recordatorios.proxima(ultimo, LocalDateTime.parse("2026-12-07T00:00")))
     }
 }

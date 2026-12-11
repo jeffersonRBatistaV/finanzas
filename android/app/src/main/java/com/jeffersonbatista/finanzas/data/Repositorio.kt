@@ -4,11 +4,21 @@ import com.jeffersonbatista.finanzas.data.local.AporteAhorro
 import com.jeffersonbatista.finanzas.data.local.BaseDatos
 import com.jeffersonbatista.finanzas.data.local.Categoria
 import com.jeffersonbatista.finanzas.data.local.ConfigValor
+import com.jeffersonbatista.finanzas.data.local.Regla
 import com.jeffersonbatista.finanzas.data.local.Transaccion
 import com.jeffersonbatista.finanzas.data.remote.Api
 import com.jeffersonbatista.finanzas.data.remote.CambiosServidor
 import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
+import com.jeffersonbatista.finanzas.dominio.CATEGORIA_PAGOS_FIJOS
+import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.Candidato
+import com.jeffersonbatista.finanzas.dominio.Compromiso
+import com.jeffersonbatista.finanzas.dominio.Compromisos
+import com.jeffersonbatista.finanzas.dominio.Foto
+import com.jeffersonbatista.finanzas.dominio.PagoFijo
+import com.jeffersonbatista.finanzas.dominio.PagosFijos
+import com.jeffersonbatista.finanzas.dominio.RespuestaCompromiso
+import com.jeffersonbatista.finanzas.dominio.TipoCompromiso
 import com.jeffersonbatista.finanzas.dominio.Duplicados
 import com.jeffersonbatista.finanzas.dominio.Presupuesto
 import com.jeffersonbatista.finanzas.dominio.Quincena
@@ -18,6 +28,7 @@ import com.jeffersonbatista.finanzas.dominio.normalizar
 import com.jeffersonbatista.finanzas.dominio.sinPasarela
 import androidx.room.withTransaction
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,6 +67,18 @@ class Repositorio(
 
     suspend fun presupuestoActual(): Presupuesto =
         Presupuesto.desde(db.config().todas().associate { it.id to it.valor })
+
+    /** Todos los datos de ahora, para cálculos fuera de las pantallas (widget, avisos). */
+    suspend fun foto(): Foto = Foto(
+        categorias.first(), transacciones.first(), cortes.first(), aportes.first(), metas.first(), config.first(),
+    )
+
+    /** El ahorro ahora se confirma: se apaga una sola vez el aporte que el servidor anotaba solo. */
+    suspend fun apagarAporteAutomatico() {
+        if (prefs.aporteAutomaticoApagado) return
+        guardarConfig("ahorro_automatico", "0")
+        prefs.aporteAutomaticoApagado = true
+    }
 
     suspend fun asegurarSemilla() {
         if (db.categorias().cuantas() == 0) {
@@ -133,6 +156,83 @@ class Repositorio(
     suspend fun guardarCategoria(c: Categoria) =
         db.categorias().guardar(listOf(c.copy(actualizado = ahora(), pendiente = true)))
 
+    /** Crea una categoría; [palabras] son comercios que irán solos a ella. Devuelve false si el nombre ya existe. */
+    suspend fun crearCategoria(nombre: String, topeCentavos: Long?, palabras: List<String>): Boolean {
+        val limpio = nombre.trim()
+        val cats = db.categorias().todas()
+        if (limpio.isEmpty() || cats.any { normalizar(it.nombre) == normalizar(limpio) }) return false
+        val corto = normalizar(limpio).lowercase().replace(' ', '_')
+        val id = if (corto.isEmpty() || db.categorias().porId(corto) != null) UUID.randomUUID().toString() else corto
+        guardarCategoria(Categoria(id, limpio, topeCentavos, (cats.maxOfOrNull { it.orden } ?: 0) + 1))
+        db.reglas().guardar(
+            palabras.map { normalizar(it) }.filter { it.length >= 3 }.distinct()
+                .map { Regla(UUID.randomUUID().toString(), it, id, ahora(), pendiente = true) },
+        )
+        return true
+    }
+
+    /** Borra una categoría. Sus movimientos pasan antes a "Otros": si no, dejarían de contar en los totales. */
+    suspend fun borrarCategoria(c: Categoria) {
+        if (c.id == CATEGORIA_POR_DEFECTO) return
+        db.withTransaction {
+            db.transacciones().guardar(
+                db.transacciones().todas().mapNotNull { t ->
+                    val partes = Calculos.leerPartes(t)
+                    val tocaPartes = partes.any { it.categoriaId == c.id }
+                    if (t.categoriaId != c.id && !tocaPartes) return@mapNotNull null
+                    t.copy(
+                        categoriaId = if (t.categoriaId == c.id) CATEGORIA_POR_DEFECTO else t.categoriaId,
+                        partes = if (tocaPartes) {
+                            Calculos.escribirPartes(partes.map { if (it.categoriaId == c.id) it.copy(categoriaId = CATEGORIA_POR_DEFECTO) else it })
+                        } else {
+                            t.partes
+                        },
+                        actualizado = ahora(), pendiente = true,
+                    )
+                },
+            )
+            db.reglas().guardar(
+                db.reglas().todas().filter { it.categoriaId == c.id }.map { it.copy(borrado = true, actualizado = ahora(), pendiente = true) },
+            )
+            guardarCategoria(c.copy(borrado = true))
+        }
+    }
+
+    /** Marca hecho un compromiso: registra el ahorro, el pago de la tarjeta o el pago fijo. */
+    suspend fun cumplir(c: Compromiso, hoy: LocalDate) {
+        when (c.tipo) {
+            TipoCompromiso.AHORRO -> c.metas.forEach { (meta, monto) ->
+                val base = "${c.clave}-$meta"
+                // Si ya hay un aporte con ese id (subió el objetivo), el resto va aparte en vez de pisarlo
+                val id = if (db.aportes().existe(base) > 0) "$base-${UUID.randomUUID()}" else base
+                db.aportes().guardar(listOf(AporteAhorro(id, hoy.toString(), monto, "Confirmado", ahora(), pendiente = true, metaId = meta)))
+            }
+            TipoCompromiso.TARJETA -> anotar("pago_tarjeta", c.falta, hoy, "Pago tarjeta de crédito")
+            TipoCompromiso.PAGO_FIJO -> {
+                val pf = c.pago ?: return
+                val cat = db.categorias().porId(CATEGORIA_PAGOS_FIJOS)
+                if (cat == null || cat.borrado) guardarCategoria(Categoria(CATEGORIA_PAGOS_FIJOS, "Pagos fijos", null, 90))
+                val id = Compromisos.idPago(pf, c.vence)
+                // Si lo borraste antes y ahora lo confirmas, se recupera el mismo
+                val previo = db.transacciones().porId(id)
+                if (previo != null) editar(previo.copy(borrado = false, montoCentavos = c.falta))
+                else anotar("gasto", c.falta, if (c.vence.isBefore(hoy)) c.vence else hoy, pf.nombre, CATEGORIA_PAGOS_FIJOS, id = id)
+            }
+            TipoCompromiso.SUSCRIPCION -> {}
+        }
+    }
+
+    suspend fun responder(clave: String, r: RespuestaCompromiso) =
+        guardarConfig(Compromisos.PREFIJO_RESPUESTA + clave, Compromisos.escribirRespuesta(r))
+
+    suspend fun guardarPagoFijo(p: PagoFijo) = guardarConfig(PagosFijos.PREFIJO + p.id, PagosFijos.escribir(p))
+
+    /** Tras sincronizar: si el banco avisó un pago que ya confirmaste, queda solo el del banco. */
+    private suspend fun quitarConfirmadosRepetidos() {
+        val pagos = PagosFijos.desde(db.config().todas().associate { it.id to it.valor })
+        Compromisos.confirmadosQueSobran(db.transacciones().todas(), pagos).forEach { borrar(it) }
+    }
+
     suspend fun guardarConfig(clave: String, valor: String) =
         db.config().guardar(listOf(ConfigValor(clave, valor, ahora(), pendiente = true)))
 
@@ -184,6 +284,7 @@ class Repositorio(
             db.config().guardar(c.config.filter { f -> db.config().pendientes().none { it.id == f.id } })
             db.metas().guardar(c.metas.filter { f -> db.metas().pendientes().none { it.id == f.id } })
         }
+        quitarConfirmadosRepetidos()
         prefs.ultimaSync = r.ahora
         prefs.ponerEstadoSync("Sincronizado " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("d MMM, h:mm a")))
         primera

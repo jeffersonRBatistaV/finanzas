@@ -20,7 +20,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.jeffersonbatista.finanzas.dominio.PagosFijos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +48,10 @@ fun PantallaPanel(vm: AppViewModel, irAMovimientos: () -> Unit, padding: Padding
     val r by vm.resumen.collectAsStateWithLifecycle()
     val estado by vm.prefs.estadoSync.collectAsStateWithLifecycle()
     val analisis by vm.analisis.collectAsStateWithLifecycle()
+    val limite by vm.limite.collectAsStateWithLifecycle()
+    val compromisos by vm.compromisos.collectAsStateWithLifecycle()
+    val config by vm.config.collectAsStateWithLifecycle()
+    var detalle by remember { mutableStateOf(false) }
     val resumen = r ?: return
 
     LazyColumn(
@@ -52,32 +61,47 @@ fun PantallaPanel(vm: AppViewModel, irAMovimientos: () -> Unit, padding: Padding
     ) {
         item {
             Tarjeta {
+                val l = limite
+                val hoyActivo = l != null && l.activo && resumen.quincena.contiene(LocalDate.now())
+                val grande = if (hoyActivo) l!!.quedaHoy else resumen.disponible
                 Text(
-                    "Disponible hasta el ${fechaCorta(resumen.quincena.fin.plusDays(1))}",
+                    when {
+                        !hoyActivo -> "Disponible hasta el ${fechaCorta(resumen.quincena.fin.plusDays(1))}"
+                        grande < 0L -> "Hoy te pasaste por"
+                        grande == 0L -> "Hoy no gastes"
+                        else -> "Hoy puedes gastar"
+                    },
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    pesos(resumen.disponible),
+                    pesos(if (hoyActivo) kotlin.math.abs(grande) else grande),
                     style = MaterialTheme.typography.displaySmall,
                     fontWeight = FontWeight.Bold,
-                    color = if (resumen.disponible < 0) ColoresNivel.excedido else MaterialTheme.colorScheme.onSurface,
+                    color = if (grande < 0L) ColoresNivel.excedido else MaterialTheme.colorScheme.onSurface,
                 )
-                Fila("Cobro del ${resumen.quincena.diaCobro}", pesos(resumen.ingreso, compacto = true))
-                if (resumen.ingresosExtra > 0) Fila("Otros ingresos", "+" + pesos(resumen.ingresosExtra, compacto = true))
-                Fila("Apartado", "−" + pesos(resumen.apartado, compacto = true))
-                Fila("Gastado en la quincena", "−" + pesos(resumen.gastado))
-                analisis?.takeIf { it.esActual && it.ritmo.gastable > 0 }?.let { a ->
-                    Text(
-                        "Puedes gastar ${pesos(a.ritmo.porDia, compacto = true)} por día durante ${a.ritmo.diasRestantes} día(s)",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                if (hoyActivo && l != null) {
+                    Fila("Te quedan hasta el ${fechaCorta(resumen.quincena.fin.plusDays(1))}", pesos(l.libre, compacto = true))
+                    if (l.diasRestantes > 1) Fila("Mañana, si hoy no gastas más", pesos(l.limiteManana, compacto = true))
+                    if (l.alcancia > 0L) Fila("En tu alcancía", pesos(l.alcancia, compacto = true))
+                    if (l.racha > 1) {
+                        Text("Llevas ${l.racha} días seguidos dentro del límite", style = MaterialTheme.typography.bodyMedium, color = ColoresNivel.ok)
+                    }
+                    TextButton(onClick = { detalle = !detalle }) { Text(if (detalle) "Ocultar la cuenta" else "¿De dónde sale?") }
+                }
+                if (!hoyActivo || detalle) {
+                    Fila("Cobro del ${resumen.quincena.diaCobro}", pesos(resumen.ingreso, compacto = true))
+                    if (resumen.ingresosExtra > 0) Fila("Otros ingresos", "+" + pesos(resumen.ingresosExtra, compacto = true))
+                    if (hoyActivo) {
+                        compromisos.filter { it.apartado > 0L }.forEach { Fila(it.titulo, "−" + pesos(it.apartado, compacto = true)) }
+                    } else if (resumen.apartado > 0L) {
+                        Fila("Ahorro y pagos", "−" + pesos(resumen.apartado, compacto = true))
+                    }
+                    Fila("Gastado en la quincena", "−" + pesos(resumen.gastado))
                 }
                 if (resumen.ingreso == 0L) {
                     Text(
-                        "Configura tus ingresos en Ajustes → Presupuesto.",
+                        "Pon tus cobros en Ajustes para saber cuánto puedes gastar cada día.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -107,7 +131,7 @@ fun PantallaPanel(vm: AppViewModel, irAMovimientos: () -> Unit, padding: Padding
         items(resumen.categorias, key = { it.categoria.id }) { BarraCategoria(it) }
         item {
             Tarjeta("Próximos pagos") {
-                Recordatorios.proximosDesde(LocalDate.now()).forEach { (cuando, rec) ->
+                Recordatorios.proximosDesde(LocalDate.now(), lista = Recordatorios.lista(PagosFijos.desde(config))).forEach { (cuando, rec) ->
                     Fila(rec.titulo, fechaCorta(cuando.toLocalDate()))
                 }
             }

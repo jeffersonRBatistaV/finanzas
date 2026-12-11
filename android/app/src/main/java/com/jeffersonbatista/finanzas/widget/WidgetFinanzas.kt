@@ -30,8 +30,7 @@ import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.jeffersonbatista.finanzas.FinanzasApp
 import com.jeffersonbatista.finanzas.MainActivity
-import com.jeffersonbatista.finanzas.dominio.Analisis
-import com.jeffersonbatista.finanzas.dominio.Calculos
+import com.jeffersonbatista.finanzas.dominio.EstadoLimite
 import com.jeffersonbatista.finanzas.dominio.Nivel
 import com.jeffersonbatista.finanzas.dominio.pesos
 import java.time.LocalDate
@@ -40,8 +39,7 @@ private data class FilaWidget(val nombre: String, val progreso: Float, val nivel
 
 private data class DatosWidget(
     val disponible: Long,
-    val porDia: Long,
-    val diasRestantes: Int,
+    val limite: EstadoLimite,
     val hasta: LocalDate,
     val filas: List<FilaWidget>,
     val oculto: Boolean,
@@ -58,14 +56,13 @@ class WidgetFinanzas : GlanceAppWidget() {
     private suspend fun cargar(context: Context): DatosWidget {
         val app = context.applicationContext as FinanzasApp
         val hoy = LocalDate.now()
-        val p = app.repo.presupuestoActual()
-        val r = Calculos.resumen(hoy, app.repo.todasLasCategorias(), app.repo.todasLasTransacciones(), emptyList(), emptyList(), p)
-        val ritmo = Analisis.ritmo(r.quincena, hoy, r.gastado, r.ingreso + r.ingresosExtra - r.apartado)
+        val f = app.repo.foto()
+        val r = f.resumen(hoy)
         val filas = r.categorias.filter { it.categoria.topeCentavos != null && it.gastadoCentavos > 0 }
             .sortedByDescending { it.porcentaje ?: 0.0 }
             .take(3)
             .map { FilaWidget(it.categoria.nombre, ((it.porcentaje ?: 0.0) / 100).toFloat().coerceIn(0f, 1f), it.nivel) }
-        return DatosWidget(r.disponible, ritmo.porDia, ritmo.diasRestantes, r.quincena.fin.plusDays(1), filas, app.prefs.ocultarMontos)
+        return DatosWidget(r.disponible, f.limite(hoy), r.quincena.fin.plusDays(1), filas, app.prefs.ocultarMontos)
     }
 
     @Composable
@@ -77,17 +74,27 @@ class WidgetFinanzas : GlanceAppWidget() {
             GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(20.dp)
                 .padding(14.dp).clickable(actionStartActivity<MainActivity>()),
         ) {
-            Text("Disponible hasta el ${d.hasta.dayOfMonth}", style = TextStyle(color = suave, fontSize = 12.sp))
+            // Sin ingresos configurados no hay límite: se muestra lo disponible
+            val grande = if (d.limite.activo) d.limite.quedaHoy else d.disponible
             Text(
-                monto(d.disponible, compacto = false),
+                when {
+                    !d.limite.activo -> "Disponible hasta el ${d.hasta.dayOfMonth}"
+                    grande < 0L -> "Hoy te pasaste"
+                    grande == 0L -> "Hoy no gastes"
+                    else -> "Hoy puedes gastar"
+                },
+                style = TextStyle(color = suave, fontSize = 12.sp),
+            )
+            Text(
+                monto(grande, compacto = false),
                 style = TextStyle(
-                    color = if (d.disponible < 0) ColorProvider(Color(0xFFC62828)) else texto,
+                    color = if (grande < 0L) ColorProvider(Color(0xFFC62828)) else texto,
                     fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 ),
             )
-            if (d.diasRestantes > 0) {
+            if (d.limite.activo) {
                 Text(
-                    "${monto(d.porDia)} por día · ${d.diasRestantes} día(s)",
+                    "${monto(d.disponible)} hasta el ${d.hasta.dayOfMonth}",
                     style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium),
                 )
             }
