@@ -22,6 +22,8 @@ data class Presupuesto(
     val tasaUsdDop: Double = 62.0,
     /** Si está activo, lo que sobra del tope de una categoría se suma al tope de la quincena siguiente. */
     val arrastre: Boolean = false,
+    /** Interés anual de la tarjeta, en %. 0 si no se sabe. */
+    val tasaTarjetaAnual: Double = 0.0,
 ) {
     companion object {
         val CLAVES = mapOf(
@@ -42,6 +44,7 @@ data class Presupuesto(
                 aporteAhorroMensual = c("aporte_ahorro_mensual", d.aporteAhorroMensual),
                 tasaUsdDop = config["tasa_usd_dop"]?.toDoubleOrNull() ?: d.tasaUsdDop,
                 arrastre = config["arrastre_sobrantes"] == "1",
+                tasaTarjetaAnual = config["tasa_tarjeta_anual"]?.toDoubleOrNull() ?: 0.0,
             )
         }
     }

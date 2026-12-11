@@ -12,6 +12,8 @@ import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
 import com.jeffersonbatista.finanzas.dominio.CATEGORIA_PAGOS_FIJOS
 import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.Candidato
+import com.jeffersonbatista.finanzas.dominio.Cierre
+import com.jeffersonbatista.finanzas.dominio.Cierres
 import com.jeffersonbatista.finanzas.dominio.Compromiso
 import com.jeffersonbatista.finanzas.dominio.Compromisos
 import com.jeffersonbatista.finanzas.dominio.Foto
@@ -224,6 +226,15 @@ class Repositorio(
 
     suspend fun responder(clave: String, r: RespuestaCompromiso) =
         guardarConfig(Compromisos.PREFIJO_RESPUESTA + clave, Compromisos.escribirRespuesta(r))
+
+    /** Anota a dónde mandaste lo que sobró. Los ids fijos evitan anotarlo dos veces. */
+    suspend fun cerrarQuincena(c: Cierre, hoy: LocalDate) {
+        if (c.aTarjeta > 0L) anotar("pago_tarjeta", c.aTarjeta, hoy, "Pago tarjeta de crédito", nota = "Sobrante de la quincena", id = c.clave)
+        c.aMeta?.let { (meta, monto) ->
+            db.aportes().guardar(listOf(AporteAhorro("${c.clave}-$meta", hoy.toString(), monto, "Sobrante de la quincena", ahora(), pendiente = true, metaId = meta)))
+        }
+        responder(c.clave, RespuestaCompromiso(razon = Cierres.CERRADO))
+    }
 
     suspend fun guardarPagoFijo(p: PagoFijo) = guardarConfig(PagosFijos.PREFIJO + p.id, PagosFijos.escribir(p))
 

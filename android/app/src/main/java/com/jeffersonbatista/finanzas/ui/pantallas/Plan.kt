@@ -58,11 +58,8 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
                 t.fechaLimite?.let { Fila("Fecha límite", fechaCorta(it)) }
                 Fila("Pagado desde el corte", pesos(t.pagadoDesdeCorte))
                 Fila("Balance estimado", pesos(t.balanceEstimado ?: 0), destacado = true)
-                Fila("Pago mensual planeado", pesos(p.pagoTarjetaMensual, compacto = true))
-                t.mesesRestantes?.let { m ->
-                    Fila("Para liquidarla", if (m == 0) "¡Liquidada!" else "$m mes(es)", destacado = true)
-                    if (m > 0) Fila("Fecha estimada", LocalDate.now().plusMonths(m.toLong()).format(MES_ANIO))
-                }
+                if (t.balanceEstimado == 0L) Text("No debes nada.", color = ColoresNivel.ok)
+                else Fila("Pago mensual planeado", pesos(p.pagoTarjetaMensual, compacto = true))
             }
             Text(
                 "El balance se actualiza solo con el aviso mensual del banco. Anotar un pago es opcional: sirve para ver el balance al día antes del próximo aviso.",
@@ -70,6 +67,8 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
             )
             OutlinedButton(onClick = { dialogo = "tarjeta" }, modifier = Modifier.fillMaxWidth()) { Text("Anotar pago (opcional)") }
         }
+
+        t.balanceEstimado?.takeIf { it > 0L && p.pagoTarjetaMensual > 0L }?.let { TarjetaSalida(it, p, vm) }
 
         metas.forEach { e ->
             val m = e.meta

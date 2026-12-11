@@ -12,8 +12,10 @@ Comparación con las apps de presupuesto premium más usadas (2026) para decidir
 | Gráficos | Informes | Muchos | Muchos | Muchos | **Dona, barras, ritmo, comparación** |
 | Categoría que aprende | Reglas | Reglas | IA que aprende | Reglas | **Aprende al corregir** |
 | Alertas de tope | — | Sí | Sí | Sí | **80 % y alerta insistente al pasarse** |
-| Plan de deuda (tarjeta) | Sí | Parcial | — | — | **Sí, meses para liquidar** |
-| Fondo de ahorro / metas | Sí | Sí | Sí | Sí | **Sí, varias metas con aporte automático** |
+| Plan de deuda (tarjeta) | Sí | Parcial | — | — | **Sí, simulador de pago e intereses** |
+| Límite de gasto diario | — | Parcial | Parcial | — | **Sí, descuenta ahorro y pagos** |
+| Cierre del período | Parcial | — | — | — | **Sí, manda el sobrante a la tarjeta** |
+| Fondo de ahorro / metas | Sí | Sí | Sí | Sí | **Sí, varias metas, con confirmación en cada cobro** |
 | Dividir un gasto en categorías | Sí | Sí | Sí | Parcial | **Sí** |
 | Ingresos fuera del salario | Sí | Sí | Sí | Sí | **Sí, leídos del banco o anotados** |
 | IA para clasificar | — | Parcial | Sí | — | **Sí, de respaldo y con tope diario** |
@@ -36,12 +38,12 @@ Comparación con las apps de presupuesto premium más usadas (2026) para decidir
 
 1. **Ritmo de gasto (Copilot)**: línea real contra ideal y "puedes gastar X por día".
 2. **Recurrentes (Copilot, Monarch)**: mismo comercio y monto parecido en meses distintos, 20–40 días entre cobros.
-3. **Hallazgos (Copilot Intelligence)**: frases cortas sobre la quincena sin IA en la nube: proyección, topes pasados, subidas frente a la quincena anterior, próximos cobros.
+3. **Consejos (Copilot Intelligence)**: frases cortas según tus datos, sin IA en la nube: ritmo, hábitos, topes, suscripciones, tarjeta y metas.
 4. **Widget, bloqueo, exportar, buscar, modo privado**: lo básico que toda app premium tiene.
 
 ## Hecho para usarla sin tocar nada
 
-- Aporte mensual al ahorro registrado solo; el balance de la tarjeta sale del aviso del banco.
+- El ahorro y los pagos fijos se apartan solos (tú confirmas cuando los haces); el balance de la tarjeta sale del aviso del banco.
 - Más de 120 patrones de comercios de RD y recategorización automática de lo que queda en Otros.
 - Resúmenes por notificación al cerrar cada quincena y cada domingo.
 - Aviso cuando una suscripción sube de precio.
@@ -55,7 +57,6 @@ Comparación con las apps de presupuesto premium más usadas (2026) para decidir
 
 - **Probada en teléfono real:** solo se ha probado en un emulador de CI (instalación limpia, actualización sobre la versión anterior, capturas y cierres inesperados). Falta uso real durante varias quincenas.
 - **Otras cuentas del banco** (ahorros, préstamos) y patrimonio neto: solo se sigue la tarjeta y las metas.
-- **Presupuesto con arrastre** (lo que sobra de una categoría pasa a la siguiente quincena, como en YNAB): no existe.
 - **Varios usuarios** o presupuesto compartido, etiquetas, adjuntar recibos: no existen.
 - **Solo Android** y un solo banco principal más PayPal: otro banco exige un parser nuevo.
 

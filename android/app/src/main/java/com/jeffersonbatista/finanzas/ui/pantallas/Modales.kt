@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffersonbatista.finanzas.dominio.AlertaInicio
 import com.jeffersonbatista.finanzas.dominio.AlertasInicio
+import com.jeffersonbatista.finanzas.dominio.Cierre
 import com.jeffersonbatista.finanzas.dominio.Compromiso
 import com.jeffersonbatista.finanzas.dominio.Compromisos
 import com.jeffersonbatista.finanzas.dominio.RespuestaCompromiso
@@ -37,6 +38,7 @@ fun ModalesInicio(vm: AppViewModel, ir: (String) -> Unit) {
     when (val m = modal) {
         is ModalInicio.Pregunta ->
             if (m.compromiso.tipo == TipoCompromiso.AHORRO) ModalAhorro(m.compromiso, m.respuesta, vm) else ModalPago(m.compromiso, vm)
+        is ModalInicio.FinQuincena -> ModalCierre(m.cierre, m.pospuesto, vm)
         is ModalInicio.Alertas -> ModalAlertas(m.lista, vm, ir)
         null -> {}
     }
@@ -87,6 +89,43 @@ private fun ModalPago(c: Compromiso, vm: AppViewModel) {
         text = { Text("Son ${pesos(c.falta, compacto = true)} y la fecha es el ${fechaCorta(c.vence)}.") },
         confirmButton = { TextButton(onClick = { vm.cumplir(c) }) { Text("Ya lo pagué") } },
         dismissButton = { TextButton(onClick = { vm.posponer(c) }) { Text("Todavía no") } },
+    )
+}
+
+/** Cómo terminó la quincena. Si sobró dinero, pide mandarlo a la tarjeta o al ahorro antes de que se gaste. */
+@Composable
+private fun ModalCierre(c: Cierre, pospuesto: Int, vm: AppViewModel) {
+    AlertDialog(
+        onDismissRequest = { if (!c.pideMover) vm.dejarCierre(c, true) },
+        title = { Text(if (c.sobrante < 0L) "Te pasaste esta quincena" else "Así cerró tu quincena") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Del ${rango(c.quincena)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (c.sobrante < 0L) Fila("Gastaste de más", pesos(-c.sobrante, compacto = true), destacado = true)
+                else Fila("Te sobraron", pesos(c.sobrante, compacto = true), destacado = true)
+                Fila("Días dentro del límite", "${c.diasDentro} de ${c.diasTotales}")
+                if (c.compromisos > 0) Fila("Ahorro y pagos cumplidos", "${c.cumplidos} de ${c.compromisos}")
+                c.subio?.let { Fila("Subió ${it.categoria.nombre}", "+" + pesos(it.diferencia, compacto = true)) }
+                c.bajo?.let { Fila("Bajó ${it.categoria.nombre}", "-" + pesos(-it.diferencia, compacto = true)) }
+                if (c.pideMover) {
+                    val partes = listOfNotNull(
+                        c.aTarjeta.takeIf { it > 0L }?.let { "${pesos(it, compacto = true)} a la tarjeta" },
+                        c.aMeta?.let { "${pesos(it.second, compacto = true)} a ${c.nombreMeta}" },
+                    ).joinToString(" y ")
+                    Text("Manda $partes antes de que se gasten.", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        },
+        confirmButton = {
+            if (c.pideMover) TextButton(onClick = { vm.cerrarQuincena(c) }) { Text("Ya lo mandé") }
+            else TextButton(onClick = { vm.dejarCierre(c, true) }) { Text("Entendido") }
+        },
+        dismissButton = if (c.pideMover) {
+            {
+                val quedan = pospuesto < Compromisos.MAX_POSPONER
+                TextButton(onClick = { vm.dejarCierre(c, !quedan) }) { Text(if (quedan) "Más tarde" else "Ya no lo tengo") }
+            }
+        } else null,
     )
 }
 

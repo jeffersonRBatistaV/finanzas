@@ -23,6 +23,8 @@ data class EstadoLimite(
     val alcancia: Long,
     /** Días seguidos (sin contar hoy) dentro del límite. */
     val racha: Int,
+    /** Días ya terminados de la quincena que cerraron dentro del límite. */
+    val diasDentro: Int = 0,
 ) {
     val quedaHoy: Long get() = limiteHoy - gastadoHoy
     val pasado: Boolean get() = activo && quedaHoy < 0L
@@ -43,6 +45,7 @@ object Limite {
         var saldo = ingreso - comprometido
         var limite = -1L
         var racha = 0
+        var dentro = 0
         var d = q.inicio
         while (true) {
             val dias = ChronoUnit.DAYS.between(d, q.fin) + 1
@@ -53,15 +56,18 @@ object Limite {
             if (!d.isBefore(ultimo)) break
             val g = gastos[d] ?: 0L
             racha = if (g <= limite) racha + 1 else 0
+            if (g <= limite) dentro++
             saldo -= g
             d = d.plusDays(1)
         }
         val gastadoHoy = gastos[d] ?: 0L
+        // En una quincena ya cerrada, el último día también cuenta
+        if (hoy.isAfter(q.fin) && gastadoHoy <= limite) dentro++
         val libre = saldo - gastadoHoy
         val dias = (ChronoUnit.DAYS.between(d, q.fin) + 1).toInt()
         val manana = if (dias > 1) minOf(limite, maxOf(libre, 0L) / (dias - 1)) else 0L
         val alcancia = maxOf(libre - maxOf(limite - gastadoHoy, 0L) - manana * (dias - 1), 0L)
-        return EstadoLimite(activo, limite, gastadoHoy, libre, dias, manana, alcancia, racha)
+        return EstadoLimite(activo, limite, gastadoHoy, libre, dias, manana, alcancia, racha, dentro)
     }
 }
 
@@ -85,8 +91,7 @@ data class Foto(
     fun resumen(hoy: LocalDate, q: Quincena = Quincena.de(hoy)): ResumenPanel =
         Calculos.resumen(hoy, categorias, transacciones, cortes, aportes, presupuesto, q, compromisos(hoy, q).sumOf { it.apartado })
 
-    fun limite(hoy: LocalDate): EstadoLimite {
-        val q = Quincena.de(hoy)
+    fun limite(hoy: LocalDate, q: Quincena = Quincena.de(hoy)): EstadoLimite {
         val comp = compromisos(hoy, q)
         val ligados = comp.mapNotNull { it.gastoId }.toSet()
         val tasa = presupuesto.tasaUsdDop

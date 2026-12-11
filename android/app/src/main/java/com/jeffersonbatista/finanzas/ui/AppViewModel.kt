@@ -20,6 +20,8 @@ import com.jeffersonbatista.finanzas.dominio.RespuestaCompromiso
 import com.jeffersonbatista.finanzas.notif.Recordatorios
 import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.CambioCategoria
+import com.jeffersonbatista.finanzas.dominio.Cierre
+import com.jeffersonbatista.finanzas.dominio.Cierres
 import com.jeffersonbatista.finanzas.dominio.Comercio
 import com.jeffersonbatista.finanzas.dominio.Consejo
 import com.jeffersonbatista.finanzas.dominio.Consejos
@@ -61,6 +63,7 @@ data class DatosAnalisis(
 /** Lo que se muestra encima del Panel al abrir la app. */
 sealed interface ModalInicio {
     data class Pregunta(val compromiso: Compromiso, val respuesta: RespuestaCompromiso) : ModalInicio
+    data class FinQuincena(val cierre: Cierre, val pospuesto: Int) : ModalInicio
     data class Alertas(val lista: List<AlertaInicio>) : ModalInicio
 }
 
@@ -136,6 +139,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (pregunta != null) {
             return@combine ModalInicio.Pregunta(pregunta, Compromisos.leerRespuesta(f.config, pregunta.clave))
         }
+        val cierre = Cierres.pendiente(f, hoy)
+        if (cierre != null && cierre.clave !in respondidos) {
+            return@combine ModalInicio.FinQuincena(cierre, Compromisos.leerRespuesta(f.config, cierre.clave).pospuesto)
+        }
         val vistas = prefs.alertasVistas()
         // Con ingresos puestos, los pagos de hoy ya se preguntan: no hace falta recordarlos además
         val recordatorios = Recordatorios.paraAviso(hoy, Recordatorios.lista(f.pagos))
@@ -174,6 +181,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _respondidos.value += c.clave
         viewModelScope.launch {
             repo.responder(c.clave, Compromisos.leerRespuesta(config.value, c.clave).copy(razon = razon))
+            cambioLocal()
+        }
+    }
+
+    /** Ya mandaste el sobrante a la tarjeta o a tus metas. */
+    fun cerrarQuincena(c: Cierre) {
+        _respondidos.value += c.clave
+        viewModelScope.launch { repo.cerrarQuincena(c, LocalDate.now()); cambioLocal() }
+    }
+
+    /** [definitivo]: no vuelve a preguntar; si no, pregunta al abrir la próxima vez. */
+    fun dejarCierre(c: Cierre, definitivo: Boolean) {
+        _respondidos.value += c.clave
+        viewModelScope.launch {
+            val previa = Compromisos.leerRespuesta(config.value, c.clave)
+            repo.responder(c.clave, if (definitivo) previa.copy(razon = Cierres.CERRADO) else previa.copy(pospuesto = previa.pospuesto + 1))
             cambioLocal()
         }
     }
