@@ -37,7 +37,13 @@ sigue_viva() {
     echo "La app se cerró ($1)"
     adb logcat -d -b crash
     echo "--- log de la app ---"
-    adb logcat -d -t 400 | grep -E "finanzas|AndroidRuntime|FATAL|Room|SQLite|ActivityManager|ANR|Process " | tail -80
+    adb logcat -d | grep -E "jeffersonbatista|AndroidRuntime|FATAL|DEBUG  *:|libc  *:|lowmemorykiller|lmkd|ANR in" | tail -80
+    echo "--- motivo del cierre según Android ---"
+    adb shell dumpsys activity exit-info $PKG || true
+    echo "--- arranque ---"
+    cat "$OUT/arranque.txt" 2>/dev/null || true
+    adb shell dumpsys activity activities | grep -E "ResumedActivity|jeffersonbatista" | head -20 || true
+    captura "cierre" || true
     exit 1
   }
 }
@@ -60,9 +66,10 @@ if [ -n "$ANTERIOR" ] && [ -f "$ANTERIOR" ]; then
 fi
 adb install -r "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+adb logcat -G 8M
 adb logcat -c
 
-adb shell am start -W -n $PKG/.MainActivity >/dev/null
+adb shell am start -W -n $PKG/.MainActivity > "$OUT/arranque.txt" 2>&1
 sleep 6
 sigue_viva "arranque"
 captura 01-bienvenida
