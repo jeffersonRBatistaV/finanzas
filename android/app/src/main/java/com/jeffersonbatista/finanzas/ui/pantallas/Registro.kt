@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -19,11 +18,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.jeffersonbatista.finanzas.data.local.Categoria
+import com.jeffersonbatista.finanzas.data.local.Transaccion
+import com.jeffersonbatista.finanzas.dominio.EstadoLimite
+import com.jeffersonbatista.finanzas.dominio.Limite
 import com.jeffersonbatista.finanzas.dominio.aCentavos
+import com.jeffersonbatista.finanzas.dominio.centavosEnPesos
+import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -36,21 +41,25 @@ private val TIPOS = listOf("gasto" to "Gasto", "ingreso" to "Ingreso", "reembols
 fun DialogoRegistro(
     cats: List<Categoria>,
     cerrar: () -> Unit,
+    /** Para avisar cómo queda el día; null si no hay límite. */
+    limite: EstadoLimite? = null,
+    /** El movimiento que se corrige; null si es nuevo. */
+    inicial: Transaccion? = null,
     guardar: (tipo: String, monto: Long, fecha: LocalDate, comercio: String, categoriaId: String?, nota: String) -> Unit,
 ) {
-    var tipo by remember { mutableStateOf("gasto") }
-    var monto by remember { mutableStateOf("") }
-    var comercio by remember { mutableStateOf("") }
-    var categoria by remember { mutableStateOf<String?>(null) }
-    var nota by remember { mutableStateOf("") }
-    var fecha by remember { mutableStateOf(LocalDate.now()) }
+    var tipo by rememberSaveable { mutableStateOf(inicial?.tipo ?: "gasto") }
+    var monto by rememberSaveable { mutableStateOf(centavosEnPesos(inicial?.montoCentavos)) }
+    var comercio by rememberSaveable { mutableStateOf(inicial?.comercio.orEmpty()) }
+    var categoria by rememberSaveable { mutableStateOf(inicial?.categoriaId) }
+    var nota by rememberSaveable { mutableStateOf(inicial?.nota.orEmpty()) }
+    var fecha by rememberSaveable { mutableStateOf(inicial?.let { LocalDate.parse(it.fecha) } ?: LocalDate.now()) }
     var elegirFecha by remember { mutableStateOf(false) }
     val centavos = aCentavos(monto)
     val valido = centavos != null && centavos > 0 && (tipo == "pago_tarjeta" || comercio.isNotBlank())
 
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = cerrar,
-        title = { Text("Anotar") },
+        title = { Text(if (inicial == null) "Anotar" else "Corregir") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 // Chips que bajan de línea si no caben: nada de palabras partidas en pantallas angostas
@@ -64,6 +73,13 @@ fun DialogoRegistro(
                     }
                 }
                 CampoMonto(monto, { monto = it })
+                if (inicial == null && tipo == "gasto" && fecha == LocalDate.now() && centavos != null && centavos > 0 && limite?.activo == true) {
+                    Text(
+                        Limite.efecto(limite, centavos),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (limite.quedaHoy < centavos) ColoresNivel.excedido else ColoresNivel.ok,
+                    )
+                }
                 if (tipo != "pago_tarjeta") {
                     OutlinedTextField(
                         comercio, { comercio = it },

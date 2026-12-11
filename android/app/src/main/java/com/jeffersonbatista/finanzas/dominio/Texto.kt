@@ -12,6 +12,9 @@ fun normalizar(texto: String): String {
     return NO_ALFANUM.replace(sinAcentos.uppercase(), " ").trim()
 }
 
+/** "1 gasto", "3 gastos". */
+fun plural(n: Int, uno: String, varios: String): String = "$n ${if (n == 1) uno else varios}"
+
 fun sinPasarela(normalizado: String): String = PASARELA.replace(normalizado, "")
 
 fun esPaypal(texto: String): Boolean = normalizar(texto).startsWith("PAYPAL")

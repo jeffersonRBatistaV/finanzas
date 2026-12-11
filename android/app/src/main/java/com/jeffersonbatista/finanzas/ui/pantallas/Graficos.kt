@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -105,10 +106,11 @@ fun Barras(barras: List<Barra>, referencia: Long? = null, alto: Dp = 140.dp, for
     val alerta = com.jeffersonbatista.finanzas.ui.tema.ColoresNivel.excedido
     val linea = MaterialTheme.colorScheme.onSurfaceVariant
     Column {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
+        Row(Modifier.fillMaxWidth()) {
             barras.forEach { b ->
                 Text(
                     if (b.valor > 0) formato(b.valor) else "",
+                    Modifier.weight(1f), textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
                     color = if (b.destacada) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -133,10 +135,10 @@ fun Barras(barras: List<Barra>, referencia: Long? = null, alto: Dp = 140.dp, for
                 drawLine(linea, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
             }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceAround) {
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             barras.forEach { b ->
                 Text(
-                    b.etiqueta, style = MaterialTheme.typography.labelSmall,
+                    b.etiqueta, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (b.destacada) FontWeight.SemiBold else FontWeight.Normal,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
                 )

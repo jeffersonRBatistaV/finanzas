@@ -1,7 +1,21 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -42,6 +56,50 @@ fun Tarjeta(titulo: String? = null, modifier: Modifier = Modifier, contenido: @C
     Column(modifier.fillMaxWidth().vidrio().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (titulo != null) Text(titulo, style = MaterialTheme.typography.titleMedium)
         contenido()
+    }
+}
+
+/**
+ * Diálogo para formularios. El de Material deja los botones detrás del teclado en pantallas pequeñas;
+ * este se encoge para quedar siempre encima. Un contenido largo debe traer su propio desplazamiento.
+ */
+@Composable
+fun DialogoApp(
+    onDismissRequest: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)? = null,
+) {
+    Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
+            Surface(
+                Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 10.dp)) {
+                    ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }
+                    Box(Modifier.weight(1f, fill = false).padding(top = 12.dp, bottom = 6.dp)) {
+                        ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        dismissButton?.invoke()
+                        confirmButton()
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** El título [largo] si cabe en una línea; si no, el [corto]. */
+@Composable
+fun TituloBarra(largo: String, corto: String = largo) {
+    val estilo = LocalTextStyle.current.copy(fontSize = 17.sp)
+    val medidor = rememberTextMeasurer()
+    BoxWithConstraints {
+        val cabe = medidor.measure(largo, estilo, softWrap = false, maxLines = 1).size.width <= constraints.maxWidth
+        Text(if (cabe) largo else corto, style = estilo, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

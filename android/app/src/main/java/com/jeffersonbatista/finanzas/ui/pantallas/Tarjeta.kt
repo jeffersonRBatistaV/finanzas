@@ -2,7 +2,6 @@ package com.jeffersonbatista.finanzas.ui.pantallas
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -85,7 +84,7 @@ fun TarjetaSalida(deuda: Long, p: Presupuesto, vm: AppViewModel) {
         var texto by remember { mutableStateOf(if (p.tasaTarjetaAnual > 0.0) p.tasaTarjetaAnual.toString() else "") }
         val tasa = texto.trim().replace(',', '.').toDoubleOrNull()
         val valida = texto.isBlank() || (tasa != null && tasa in 0.0..200.0)
-        AlertDialog(
+        DialogoApp(
             onDismissRequest = { poniendoTasa = false },
             title = { Text("Interés anual de la tarjeta") },
             text = {

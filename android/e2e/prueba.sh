@@ -12,10 +12,11 @@ mkdir -p "$OUT"
 
 captura() { adb exec-out screencap -p > "$OUT/$1.png"; }
 
-tocar_texto() {
+# "x y" del centro del primer elemento que contiene el texto
+coords_de() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null
   adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null
-  coords=$(python3 - "$OUT/ui.xml" "$1" <<'PY'
+  python3 - "$OUT/ui.xml" "$1" <<'PY'
 import re, sys
 xml = open(sys.argv[1], encoding="utf-8").read()
 for m in re.finditer(r'<node[^>]*>', xml):
@@ -27,7 +28,10 @@ for m in re.finditer(r'<node[^>]*>', xml):
             print((x1 + x2) // 2, (y1 + y2) // 2)
             break
 PY
-)
+}
+
+tocar_texto() {
+  coords=$(coords_de "$1")
   [ -n "$coords" ] || { echo "No encontré '$1' en pantalla"; return 1; }
   adb shell input tap $coords
 }
@@ -91,6 +95,16 @@ ver_texto() {
   adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null
   grep -q "$1" "$OUT/ui.xml"
 }
+# Baja hasta que el texto quede en el centro de la pantalla, lejos de las barras que lo taparían
+bajar_hasta() {
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    y=$(coords_de "$1" | cut -d' ' -f2)
+    if [ -n "$y" ] && [ "$y" -lt $((ALTO * 3 / 4)) ]; then return 0; fi
+    adb shell input swipe $((ANCHO / 2)) $((ALTO * 3 / 5)) $((ANCHO / 2)) $((ALTO * 2 / 5)) 400
+    sleep 1
+  done
+  echo "No llegué a '$1'"; return 1
+}
 abrir() {
   adb shell am force-stop $PKG
   adb shell am start -W -n $PKG/.MainActivity >/dev/null
@@ -106,9 +120,7 @@ ir anotar 11-anotar-vacio
 tocar_texto "Monto (RD" && sleep 1 && adb shell input text 5000
 tocar_texto "Comercio" && sleep 1 && adb shell input text SHELL
 sleep 1
-# El teclado tapa "Guardar" en pantallas pequeñas: el primer "atrás" solo lo cierra
-adb shell input keyevent KEYCODE_BACK
-sleep 1
+# Sin cerrar el teclado: "Guardar" tiene que quedar a la vista
 captura 12-anotar-lleno
 tocar_texto "Guardar"
 sleep 3
@@ -129,19 +141,13 @@ ir analisis 04-analisis
 ir plan 05-plan
 ir ajustes 06-ajustes
 # Crear una categoría (hay que bajar hasta su tarjeta)
-for _ in 1 2 3 4 5 6 7 8; do
-  if ver_texto "Nueva categor"; then break; fi
-  adb shell input swipe $((ANCHO / 2)) $((ALTO * 3 / 5)) $((ANCHO / 2)) $((ALTO * 2 / 5)) 400
-  sleep 1
-done
+bajar_hasta "Nueva categor"
 captura 06b-categorias
 tocar_texto "Nueva categor"
 sleep 1
 tocar_texto "Nombre"
 sleep 1
 adb shell input text Mascotas
-sleep 1
-adb shell input keyevent KEYCODE_BACK
 sleep 1
 captura 06c-nueva-categoria
 tocar_texto "Guardar"
@@ -154,9 +160,77 @@ done
 ver_texto "Mascotas" || { echo "No se creó la categoría"; exit 1; }
 captura 06d-categoria-creada
 
+# Con cobros puestos: límite diario y pregunta del ahorro (cifras inventadas)
+poner_cobro() {
+  bajar_hasta "$1"
+  tocar_texto "$1"
+  sleep 1
+  tocar_texto "android.widget.EditText"
+  sleep 1
+  adb shell input text 200000
+  sleep 1
+  tocar_texto "Guardar"
+  sleep 2
+}
+# Cierra lo que pregunte al entrar, menos el ahorro, que se comprueba aparte
+cerrar_avisos() {
+  for _ in 1 2 3 4; do
+    if ver_texto "Todavía no"; then tocar_texto "Todavía no"
+    elif ver_texto "Entendido"; then tocar_texto "Entendido"
+    else break; fi
+    sleep 2
+  done
+}
+abrir
+ir ajustes 20-ajustes
+poner_cobro "Ingreso del día 15"
+poner_cobro "Ingreso del día 30"
+ir panel 21-pregunta-ahorro
+ver_texto "Primero tu ahorro" || { echo "No preguntó por el ahorro"; exit 1; }
+tocar_texto "Más tarde"
+sleep 2
+cerrar_avisos
+captura 22-panel-con-cobros
+ver_texto "Hoy puedes gastar" || { echo "No salió el límite diario"; exit 1; }
+abrir
+ver_texto "última vez" || { echo "No insistió con el ahorro"; exit 1; }
+tocar_texto "Ya lo moví"
+sleep 2
+cerrar_avisos
+abrir
+if ver_texto "Primero tu ahorro"; then echo "Volvió a pedir un ahorro ya hecho"; exit 1; fi
+cerrar_avisos
+bajar_hasta "De dónde sale"
+tocar_texto "De dónde sale"
+sleep 1
+captura 23-de-donde-sale
+
 ir anotar 07-anotar
+tocar_texto "Monto (RD" && sleep 1 && adb shell input text 100
+sleep 1
+captura 07b-efecto-al-anotar
+ver_texto "Hoy te quedarán" || { echo "No dijo cómo queda el día"; exit 1; }
 adb shell input keyevent KEYCODE_BACK
 sleep 1
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+
+# Las mismas pantallas en un teléfono de tamaño normal
+adb shell wm size 1080x2340
+adb shell wm density 420
+sleep 2
+abrir
+cerrar_avisos
+captura 30-panel-normal
+ir movimientos 31-movimientos-normal
+ir analisis 32-analisis-normal
+ir plan 33-plan-normal
+ir ajustes 34-ajustes-normal
+adb shell wm size reset
+adb shell wm density reset
+sleep 2
+abrir
+cerrar_avisos
 
 # Modo privado (ojo de la barra superior)
 tocar_texto "Ocultar montos" && sleep 2 && captura 08-privado || true

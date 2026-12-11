@@ -142,7 +142,7 @@ class Repositorio(
                 )
         }
         db.transacciones().guardar(
-            afectadas.map { it.copy(categoriaId = categoriaId, categoriaManual = true, actualizado = ahora(), pendiente = true) },
+            afectadas.map { it.copy(nota = if (it.id == t.id) t.nota else it.nota, categoriaId = categoriaId, categoriaManual = true, actualizado = ahora(), pendiente = true) },
         )
     }
 

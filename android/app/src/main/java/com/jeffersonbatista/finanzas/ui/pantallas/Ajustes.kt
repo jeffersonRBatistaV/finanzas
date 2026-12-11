@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -29,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +51,9 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
     val estado by vm.prefs.estadoSync.collectAsStateWithLifecycle()
     var url by remember { mutableStateOf(vm.prefs.servidor) }
     var token by remember { mutableStateOf("") }
+    var avanzado by rememberSaveable { mutableStateOf(false) }
+    val faltaConectar = remember { !vm.prefs.configurado }
+    val faltaPermiso = remember { !puedeNotificar(context) || !alarmasExactas(context) }
     var editandoClave by remember { mutableStateOf<String?>(null) }
 
     Column(
@@ -58,33 +61,59 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
             .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Tarjeta("Servidor") {
-            OutlinedTextField(url, { url = it }, label = { Text("Dirección (https://...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(
-                token, { token = it },
-                label = { Text(if (vm.prefs.token.isEmpty()) "Token" else "Token (guardado; escribe uno nuevo para cambiarlo)") },
-                singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-            )
-            Text(estado, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { vm.guardarServidor(url, token); token = "" }) { Text("Guardar y sincronizar") }
+        val servidor: @Composable () -> Unit = {
+            Tarjeta("Servidor") {
+                OutlinedTextField(url, { url = it }, label = { Text("Dirección (https://...)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(
+                    token, { token = it },
+                    label = { Text(if (vm.prefs.token.isEmpty()) "Token" else "Token (guardado; escribe uno nuevo para cambiarlo)") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                )
+                Text(estado, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { vm.guardarServidor(url, token); token = "" }) { Text("Guardar y sincronizar") }
+                }
+            }
+        }
+        val permisos: @Composable () -> Unit = {
+            Tarjeta("Permisos") {
+                Permiso("Notificaciones (alertas y recordatorios)", puedeNotificar(context)) { pedirPermisoNotificaciones() }
+                Permiso(
+                    "Leer notificaciones de PayPal",
+                    NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName),
+                ) { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
+                Permiso("Alarmas exactas (recordatorios a la hora)", alarmasExactas(context)) {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
+                    }
+                }
             }
         }
 
-        Tarjeta("App") {
-            val nueva by vm.nuevaVersion.collectAsStateWithLifecycle()
-            val bajando by vm.actualizando.collectAsStateWithLifecycle()
-            Text("Versión instalada: ${vm.actualizador.nombreActual}", style = MaterialTheme.typography.bodyMedium)
-            val v = nueva
-            if (v != null) {
-                Text("Disponible: ${v.versionName}", color = MaterialTheme.colorScheme.primary)
-                Button(onClick = { vm.instalarActualizacion() }, enabled = !bajando) {
-                    Text(if (bajando) "Bajando…" else "Instalar actualización")
+        // Lo que falta para que funcione va primero; lo demás, en el orden en que se usa
+        if (faltaConectar) servidor()
+        if (faltaPermiso) permisos()
+
+        Tarjeta("Presupuesto") {
+            Presupuesto.CLAVES.forEach { (clave, nombre) ->
+                Row(Modifier.fillMaxWidth().clickable { editandoClave = clave }.padding(vertical = 6.dp)) {
+                    Text(nombre, Modifier.weight(1f))
+                    val v = config[clave]
+                    Text(
+                        when {
+                            v == null -> "Sin poner"
+                            clave == "tasa_usd_dop" -> v
+                            else -> aCentavos(v)?.let { pesos(it, compacto = true) } ?: v
+                        },
+                        color = MaterialTheme.colorScheme.primary,
+                    )
                 }
-            } else {
-                OutlinedButton(onClick = { vm.buscarActualizacion() }) { Text("Buscar actualización") }
             }
         }
+
+        TarjetaPagosFijos(vm)
+
+        TarjetaCategorias(vm)
 
         Tarjeta("Privacidad y datos") {
             var bloqueo by remember { mutableStateOf(vm.prefs.bloqueo) }
@@ -102,84 +131,71 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
             OutlinedButton(onClick = { vm.exportarCsv { context.startActivity(it) } }) { Text("Exportar movimientos (CSV)") }
         }
 
-        TarjetaCategorias(vm)
-
-        TarjetaPagosFijos(vm)
-
-        Tarjeta("Presupuesto") {
-            Presupuesto.CLAVES.forEach { (clave, nombre) ->
-                Row(Modifier.fillMaxWidth().clickable { editandoClave = clave }.padding(vertical = 6.dp)) {
-                    Text(nombre, Modifier.weight(1f))
-                    val v = config[clave]
-                    Text(
-                        when {
-                            v == null -> "—"
-                            clave == "tasa_usd_dop" -> v
-                            else -> aCentavos(v)?.let { pesos(it, compacto = true) } ?: v
-                        },
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+        Tarjeta("App") {
+            val nueva by vm.nuevaVersion.collectAsStateWithLifecycle()
+            val bajando by vm.actualizando.collectAsStateWithLifecycle()
+            Text("Versión instalada: ${vm.actualizador.nombreActual}", style = MaterialTheme.typography.bodyMedium)
+            val v = nueva
+            if (v != null) {
+                Text("Disponible: ${v.versionName}", color = MaterialTheme.colorScheme.primary)
+                Button(onClick = { vm.instalarActualizacion() }, enabled = !bajando) {
+                    Text(if (bajando) "Bajando…" else "Instalar actualización")
                 }
-            }
-        }
-
-        Tarjeta("Permisos") {
-            Permiso("Notificaciones (alertas y recordatorios)", puedeNotificar(context)) { pedirPermisoNotificaciones() }
-            Permiso(
-                "Leer notificaciones de PayPal",
-                NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName),
-            ) { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-            Permiso("Alarmas exactas (recordatorios a la hora)", alarmasExactas(context)) {
-                if (Build.VERSION.SDK_INT >= 31) {
-                    context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")))
-                }
-            }
-        }
-
-        Tarjeta("Lector de correos con IA") {
-            val uso by vm.usoIa.collectAsStateWithLifecycle()
-            androidx.compose.runtime.LaunchedEffect(Unit) { vm.cargarUsoIa() }
-            val u = uso
-            Text(
-                "Las reglas leen y clasifican gratis. La IA solo entra con comercios nuevos (una vez cada uno) " +
-                    "y con correos del banco de formato desconocido.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            when {
-                u == null -> Text("Sin datos del servidor.", style = MaterialTheme.typography.bodySmall)
-                !u.activa -> Text("Desactivada: falta la clave de la IA en el servidor.", style = MaterialTheme.typography.bodySmall)
-                else -> {
-                    // Precio de referencia de deepseek-chat: US$0.27 por millón de tokens de entrada y US$1.10 de salida
-                    val costo = u.tokensEntradaMes * 0.27 / 1_000_000 + u.tokensSalidaMes * 1.10 / 1_000_000
-                    Fila("Consultas este mes", "${u.llamadasMes} (hoy ${u.llamadasHoy})")
-                    Fila("Tokens este mes", "${u.tokensEntradaMes + u.tokensSalidaMes}")
-                    Fila("Costo aproximado", "US$" + "%.4f".format(costo))
-                }
-            }
-        }
-
-        Tarjeta("Papelera") {
-            val borradas by vm.borradas.collectAsStateWithLifecycle()
-            if (borradas.isEmpty()) {
-                Text("No has borrado ningún movimiento.", style = MaterialTheme.typography.bodySmall)
             } else {
-                Text("Toca uno para recuperarlo.", style = MaterialTheme.typography.bodySmall)
-                borradas.take(15).forEach { t ->
-                    Row(Modifier.fillMaxWidth().clickable { vm.restaurar(t) }.padding(vertical = 6.dp)) {
-                        Text("${fechaCorta(java.time.LocalDate.parse(t.fecha))}, ${t.comercio.ifBlank { t.tipo }}", Modifier.weight(1f), maxLines = 1)
-                        Text(pesos(t.montoCentavos, t.moneda), color = MaterialTheme.colorScheme.primary)
+                OutlinedButton(onClick = { vm.buscarActualizacion() }) { Text("Buscar actualización") }
+            }
+        }
+
+        TextButton(onClick = { avanzado = !avanzado }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (avanzado) "Ocultar avanzado" else "Avanzado")
+        }
+        if (avanzado) {
+            if (!faltaConectar) servidor()
+            if (!faltaPermiso) permisos()
+            Tarjeta("Papelera") {
+                val borradas by vm.borradas.collectAsStateWithLifecycle()
+                if (borradas.isEmpty()) {
+                    Text("No has borrado ningún movimiento.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text("Toca uno para recuperarlo.", style = MaterialTheme.typography.bodySmall)
+                    borradas.take(15).forEach { t ->
+                        Row(Modifier.fillMaxWidth().clickable { vm.restaurar(t) }.padding(vertical = 6.dp)) {
+                            Text("${fechaCorta(java.time.LocalDate.parse(t.fecha))}, ${t.comercio.ifBlank { t.tipo }}", Modifier.weight(1f), maxLines = 1)
+                            Text(pesos(t.montoCentavos, t.moneda), color = MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }
-        }
 
-        Tarjeta("Notificaciones de PayPal recientes") {
-            val registro = remember { vm.prefs.registroNotificaciones() }
-            if (registro.isEmpty()) {
-                Text("Aún no se ha leído ninguna.", style = MaterialTheme.typography.bodySmall)
-            } else {
-                Text("✓ registrada, ✗ no se entendió el formato", style = MaterialTheme.typography.bodySmall)
-                registro.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Tarjeta("Lector de correos con IA") {
+                val uso by vm.usoIa.collectAsStateWithLifecycle()
+                androidx.compose.runtime.LaunchedEffect(Unit) { vm.cargarUsoIa() }
+                val u = uso
+                Text(
+                    "Las reglas leen y clasifican gratis. La IA solo entra con comercios nuevos (una vez cada uno) " +
+                        "y con correos del banco de formato desconocido.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                when {
+                    u == null -> Text("Sin datos del servidor.", style = MaterialTheme.typography.bodySmall)
+                    !u.activa -> Text("Desactivada: falta la clave de la IA en el servidor.", style = MaterialTheme.typography.bodySmall)
+                    else -> {
+                        // Precio de referencia de deepseek-chat: US$0.27 por millón de tokens de entrada y US$1.10 de salida
+                        val costo = u.tokensEntradaMes * 0.27 / 1_000_000 + u.tokensSalidaMes * 1.10 / 1_000_000
+                        Fila("Consultas este mes", "${u.llamadasMes} (hoy ${u.llamadasHoy})")
+                        Fila("Tokens este mes", "${u.tokensEntradaMes + u.tokensSalidaMes}")
+                        Fila("Costo aproximado", "US$" + "%.4f".format(costo))
+                    }
+                }
+            }
+
+            Tarjeta("Notificaciones de PayPal recientes") {
+                val registro = remember { vm.prefs.registroNotificaciones() }
+                if (registro.isEmpty()) {
+                    Text("Aún no se ha leído ninguna.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    registro.forEach { Text(it.replaceFirst("✓ ", "Registrada: ").replaceFirst("✗ ", "Sin entender: "), style = MaterialTheme.typography.bodySmall) }
+                }
             }
         }
     }
@@ -211,7 +227,7 @@ private fun Permiso(nombre: String, concedido: Boolean, pedir: () -> Unit) {
 private fun DialogoValor(titulo: String, inicial: String, ayuda: String?, cerrar: () -> Unit, guardar: (String) -> Boolean) {
     var texto by remember { mutableStateOf(inicial) }
     var error by remember { mutableStateOf(false) }
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = cerrar,
         title = { Text(titulo) },
         text = {

@@ -107,6 +107,10 @@ object Calculos {
     /** Cuenta para topes: gastos y reembolsos vivos que no son duplicados. */
     fun cuenta(t: Transaccion) = !t.borrado && t.duplicadoDe == null && (t.tipo == "gasto" || t.tipo == "reembolso")
 
+    /** Gasto que la app no supo clasificar y que nadie ha revisado. */
+    fun porClasificar(t: Transaccion) =
+        cuenta(t) && t.tipo == "gasto" && t.categoriaId == CATEGORIA_POR_DEFECTO && !t.categoriaManual
+
     private val JSON_PARTES = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
     fun leerPartes(t: Transaccion): List<com.jeffersonbatista.finanzas.data.local.Parte> =
@@ -219,10 +223,7 @@ object Calculos {
         val estados = estadoCategorias(cats, txs, quincena, p.tasaUsdDop, p.arrastre)
         val gastado = estados.sumOf { it.gastadoCentavos }
         val ingreso = if (quincena.diaCobro == 15) p.ingreso15 else p.ingreso30
-        val sinCategoria = txs.count {
-            cuenta(it) && it.tipo == "gasto" && it.categoriaId == CATEGORIA_POR_DEFECTO &&
-                !it.categoriaManual && quincena.contiene(LocalDate.parse(it.fecha))
-        }
+        val sinCategoria = txs.count { porClasificar(it) && quincena.contiene(LocalDate.parse(it.fecha)) }
         val extra = ingresosExtra(txs, quincena, p.tasaUsdDop)
         return ResumenPanel(
             quincena, ingreso, apartado, gastado, ingreso + extra - apartado - gastado, estados,

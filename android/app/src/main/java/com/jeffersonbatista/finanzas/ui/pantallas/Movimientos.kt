@@ -44,7 +44,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffersonbatista.finanzas.data.local.Categoria
 import com.jeffersonbatista.finanzas.data.local.Transaccion
 import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
+import com.jeffersonbatista.finanzas.dominio.Analisis
+import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.pesos
+import com.jeffersonbatista.finanzas.dominio.plural
+import com.jeffersonbatista.finanzas.ui.POR_CLASIFICAR
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
 import com.jeffersonbatista.finanzas.ui.tema.Bricolage
@@ -80,8 +84,10 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
     val texto by vm.busqueda.collectAsStateWithLifecycle()
     val filtro by vm.filtroCategoria.collectAsStateWithLifecycle()
     val buscando = texto.isNotBlank()
-    val total = txs.filter { com.jeffersonbatista.finanzas.dominio.Calculos.cuenta(it) && it.moneda == "DOP" }
-        .sumOf { if (it.tipo == "reembolso") -it.montoCentavos else it.montoCentavos }
+    val presupuesto by vm.presupuesto.collectAsStateWithLifecycle()
+    val tasa = presupuesto.tasaUsdDop
+    val dias = remember(txs, tasa) { Analisis.porDias(txs, tasa) }
+    val hoy = LocalDate.now()
 
     Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,13 +119,20 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             FilterChip(selected = filtro == null, onClick = { vm.filtrarCategoria(null) }, label = { Text("Todas") })
+            if (filtro == POR_CLASIFICAR || txs.any { Calculos.porClasificar(it) }) {
+                FilterChip(
+                    selected = filtro == POR_CLASIFICAR,
+                    onClick = { vm.filtrarCategoria(if (filtro == POR_CLASIFICAR) null else POR_CLASIFICAR) },
+                    label = { Text("Por clasificar") },
+                )
+            }
             cats.forEach { c ->
                 FilterChip(selected = filtro == c.id, onClick = { vm.filtrarCategoria(if (filtro == c.id) null else c.id) }, label = { Text(c.nombre) })
             }
         }
-        if (txs.isNotEmpty() && (buscando || filtro != null)) {
+        if (txs.isNotEmpty()) {
             Text(
-                "${txs.size} movimiento(s), ${pesos(total)}" + if (buscando) " en todo el historial" else "",
+                "${plural(txs.size, "movimiento", "movimientos")}, ${pesos(Analisis.netoDe(txs, tasa), compacto = true)} en gastos" + if (buscando) " de todo el historial" else "",
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -132,7 +145,23 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = padding.calculateBottomPadding() + 88.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(txs, key = { it.id }) { t -> FilaMovimiento(t, nombres[t.categoriaId]) { abierta = t } }
+            dias.forEach { dia ->
+                item(key = "dia-${dia.fecha}") {
+                    Row(Modifier.fillMaxWidth().padding(top = 8.dp, start = 4.dp, end = 4.dp)) {
+                        Text(
+                            when (dia.fecha) { hoy -> "Hoy"; hoy.minusDays(1) -> "Ayer"; else -> fechaLarga(dia.fecha) },
+                            Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
+                        )
+                        if (dia.total != 0L) {
+                            Text(
+                                pesos(dia.total, compacto = true), style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+                items(dia.movimientos, key = { it.id }) { t -> FilaMovimiento(t, nombres[t.categoriaId]) { abierta = t } }
+            }
         }
     }
     abierta?.let { t -> DialogoMovimiento(t, cats, vm) { abierta = null } }
@@ -140,10 +169,9 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
 
 @Composable
 private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Unit) {
-    val sinCategoria = t.tipo == "gasto" && t.categoriaId == CATEGORIA_POR_DEFECTO && !t.categoriaManual
+    val sinCategoria = Calculos.porClasificar(t)
     val entra = t.tipo == "reembolso" || t.tipo == "ingreso"
     val detalle = listOfNotNull(
-        fechaCorta(LocalDate.parse(t.fecha)),
         when {
             sinCategoria -> "sin categoría"
             t.tipo == "gasto" -> categoria ?: "Otros"
@@ -184,23 +212,31 @@ private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Un
 private fun DialogoMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppViewModel, cerrar: () -> Unit) {
     var nota by remember { mutableStateOf(t.nota) }
     var confirmarBorrado by remember { mutableStateOf(false) }
+    var corrigiendo by remember { mutableStateOf(false) }
     var dividir by remember { mutableStateOf(false) }
     if (dividir) {
-        DialogoDividir(t, cats, cerrar = { dividir = false }) { partes -> vm.dividir(t, partes); cerrar() }
+        DialogoDividir(t, cats, cerrar = { dividir = false }) { partes -> vm.dividir(t.copy(nota = nota), partes); cerrar() }
         return
     }
-    AlertDialog(
+    if (corrigiendo) {
+        DialogoRegistro(cats, cerrar = { corrigiendo = false }, inicial = t.copy(nota = nota)) { tipo, monto, fecha, comercio, cat, nueva ->
+            vm.corregir(t, tipo, monto, fecha, comercio, cat, nueva)
+            cerrar()
+        }
+        return
+    }
+    DialogoApp(
         onDismissRequest = cerrar,
         title = { Text(t.comercio.ifBlank { NOMBRE_TIPO[t.tipo] ?: "" }) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Fila("Monto", pesos(t.montoCentavos, t.moneda), destacado = true)
                 Fila("Fecha", fechaCorta(LocalDate.parse(t.fecha)))
                 Fila("Origen", NOMBRE_FUENTE[t.fuente] ?: t.fuente)
                 if (t.alias.isNotBlank()) Fila("También aparece como", t.alias)
                 if (t.tipo == "gasto" || t.tipo == "reembolso") {
                     Text("Categoría", style = MaterialTheme.typography.labelLarge)
-                    SelectorCategoria(cats, t.categoriaId) { vm.cambiarCategoria(t, it); cerrar() }
+                    SelectorCategoria(cats, t.categoriaId) { vm.cambiarCategoria(t.copy(nota = nota), it); cerrar() }
                 }
                 if (t.tipo == "gasto") {
                     val nombres = cats.associate { it.id to it.nombre }
@@ -212,6 +248,9 @@ private fun DialogoMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppView
                     TextButton(onClick = { dividir = true }) {
                         Text(if (reparto.size > 1) "Cambiar división" else "Dividir en varias categorías")
                     }
+                }
+                if (t.fuente == "manual") {
+                    TextButton(onClick = { corrigiendo = true }) { Text("Corregir monto, fecha o comercio") }
                 }
                 OutlinedTextField(nota, { nota = it }, label = { Text("Nota") }, modifier = Modifier.fillMaxWidth())
             }
@@ -269,7 +308,7 @@ private fun DialogoDividir(
     val asignado = montos.sumOf { it ?: 0 }
     val resto = t.montoCentavos - asignado
     val valido = montos.all { it != null && it > 0 } && resto >= 0 && filas.none { it.first == principal }
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = cerrar,
         title = { Text("Dividir ${pesos(t.montoCentavos, t.moneda)}") },
         text = {

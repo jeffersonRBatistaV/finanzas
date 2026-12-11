@@ -90,7 +90,7 @@ fun PantallaPanel(vm: AppViewModel, ir: (String) -> Unit, padding: PaddingValues
                         if (resumen.sinCategoria == 1) "1 gasto por clasificar" else "${resumen.sinCategoria} gastos por clasificar",
                         Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
                     )
-                    TextButton(onClick = { ir("movimientos") }) { Text("Revisar") }
+                    TextButton(onClick = { vm.verPorClasificar(); ir("movimientos") }) { Text("Revisar") }
                 }
             }
         }

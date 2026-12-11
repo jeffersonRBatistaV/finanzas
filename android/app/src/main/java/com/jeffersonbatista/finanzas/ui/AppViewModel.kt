@@ -61,6 +61,9 @@ data class DatosAnalisis(
 )
 
 /** Lo que se muestra encima del Panel al abrir la app. */
+/** Filtro de Movimientos: gastos sin categoría. No es el id de ninguna categoría. */
+const val POR_CLASIFICAR = "?por-clasificar"
+
 sealed interface ModalInicio {
     data class Pregunta(val compromiso: Compromiso, val respuesta: RespuestaCompromiso) : ModalInicio
     data class FinQuincena(val cierre: Cierre, val pospuesto: Int) : ModalInicio
@@ -103,7 +106,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             todas.filter { !it.borrado && (normalizar(it.comercio).contains(t) || normalizar(it.nota).contains(t) || normalizar(it.alias).contains(t)) }
                 .sortedByDescending { it.fecha }
         }
-        if (cat == null) base else base.filter { t -> t.categoriaId == cat || Calculos.repartir(t).any { it.first == cat } }
+        if (cat == null) base else if (cat == POR_CLASIFICAR) base.filter { Calculos.porClasificar(it) } else base.filter { t -> t.categoriaId == cat || Calculos.repartir(t).any { it.first == cat } }
     }.estado(emptyList())
 
     private val _hoy = MutableStateFlow(LocalDate.now())
@@ -273,6 +276,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             cambioLocal()
         }
 
+    /** Cambia un movimiento anotado a mano. */
+    fun corregir(t: Transaccion, tipo: String, monto: Long, fecha: LocalDate, comercio: String, categoriaId: String?, nota: String) =
+        viewModelScope.launch {
+            val lleva = tipo == "gasto" || tipo == "reembolso"
+            repo.editar(
+                t.copy(
+                    tipo = tipo, montoCentavos = monto, fecha = fecha.toString(), comercio = comercio.trim(), nota = nota.trim(),
+                    categoriaId = if (lleva) categoriaId ?: repo.categoriaPara(comercio) else null,
+                    categoriaManual = lleva && categoriaId != null && (t.categoriaManual || categoriaId != t.categoriaId),
+                ),
+            )
+            cambioLocal()
+        }
+
+    /** Deja a la vista solo los gastos por clasificar de la quincena. */
+    fun verPorClasificar() { _busqueda.value = ""; _filtroCategoria.value = POR_CLASIFICAR }
+
     fun cambiarCategoria(t: Transaccion, categoriaId: String) = viewModelScope.launch {
         repo.cambiarCategoria(t, categoriaId); cambioLocal()
     }
@@ -400,6 +420,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _mensaje.value = try {
             val primera = repo.sincronizar()
             app.alertas.revisarNuevas(silencioso = primera)
+            com.jeffersonbatista.finanzas.widget.WidgetFinanzas.actualizar(app)
             "Sincronizado"
         } catch (e: Exception) {
             prefs.ponerEstadoSync("Error: ${e.message}")

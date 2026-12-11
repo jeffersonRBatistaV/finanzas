@@ -88,7 +88,7 @@ private fun DialogoCategoria(c: Categoria?, cats: List<Categoria>, vm: AppViewMo
         )
         return
     }
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = cerrar,
         title = { Text(if (c == null) "Nueva categoría" else "Editar categoría") },
         text = {
@@ -154,7 +154,7 @@ private fun DialogoPagoFijo(p: PagoFijo?, cerrar: () -> Unit, guardar: (PagoFijo
     var comercio by remember { mutableStateOf(p?.comercio ?: "") }
     val centavos = aCentavos(monto)
     val d = dia.toIntOrNull()?.takeIf { it in 1..31 }
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = cerrar,
         title = { Text(if (p == null) "Nuevo pago fijo" else "Editar pago fijo") },
         text = {

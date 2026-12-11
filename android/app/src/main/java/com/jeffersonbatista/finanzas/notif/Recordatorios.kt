@@ -13,6 +13,8 @@ import com.jeffersonbatista.finanzas.R
 import com.jeffersonbatista.finanzas.dominio.PagoFijo
 import com.jeffersonbatista.finanzas.dominio.PagosFijos
 import com.jeffersonbatista.finanzas.dominio.pesos
+import com.jeffersonbatista.finanzas.widget.WidgetFinanzas
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -25,6 +27,13 @@ object Recordatorios {
     const val ULTIMO = 99
     private val MANANA = LocalTime.of(9, 0)
     private val TARDE = LocalTime.of(17, 30)
+
+    /** Cambia el día: el widget debe mostrar el límite nuevo aunque no haya internet. */
+    const val MEDIANOCHE = "medianoche"
+
+    fun proximaMedianoche(ahora: LocalDateTime): LocalDateTime = ahora.toLocalDate().plusDays(1).atTime(0, 5)
+
+    fun programarMedianoche(context: Context) = programar(context, MEDIANOCHE, proximaMedianoche(LocalDateTime.now()))
 
     /** Los de cada pago fijo más los de cobro, tarjeta y ahorro. */
     fun lista(pagos: List<PagoFijo> = PagosFijos.desde(emptyMap())): List<Recordatorio> = buildList {
@@ -55,14 +64,15 @@ object Recordatorios {
 
     fun programarTodos(context: Context) {
         val ahora = LocalDateTime.now()
-        lista((context.applicationContext as FinanzasApp).prefs.pagosFijos).forEach { programar(context, it, proxima(it, ahora)) }
+        lista((context.applicationContext as FinanzasApp).prefs.pagosFijos).forEach { programar(context, it.clave, proxima(it, ahora)) }
+        programarMedianoche(context)
     }
 
-    private fun programar(context: Context, r: Recordatorio, cuando: LocalDateTime) {
+    private fun programar(context: Context, clave: String, cuando: LocalDateTime) {
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = PendingIntent.getBroadcast(
-            context, r.clave.hashCode(),
-            Intent(context, ReceptorRecordatorio::class.java).putExtra("clave", r.clave),
+            context, clave.hashCode(),
+            Intent(context, ReceptorRecordatorio::class.java).putExtra("clave", clave),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val ms = cuando.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
@@ -92,7 +102,7 @@ object Recordatorios {
             } catch (_: SecurityException) {
             }
         }
-        programar(context, r, proxima(r, LocalDateTime.now().plusMinutes(1)))
+        programar(context, r.clave, proxima(r, LocalDateTime.now().plusMinutes(1)))
     }
 
     /** Recordatorios que tocan hoy o mañana (uno por título), para el aviso al abrir la app. */
@@ -114,7 +124,17 @@ object Recordatorios {
 
 class ReceptorRecordatorio : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        intent.getStringExtra("clave")?.let { Recordatorios.disparar(context, it) }
+        val clave = intent.getStringExtra("clave") ?: return
+        if (clave != Recordatorios.MEDIANOCHE) return Recordatorios.disparar(context, clave)
+        Recordatorios.programarMedianoche(context)
+        val pendiente = goAsync()
+        (context.applicationContext as FinanzasApp).scope.launch {
+            try {
+                WidgetFinanzas.actualizar(context.applicationContext)
+            } finally {
+                pendiente.finish()
+            }
+        }
     }
 }
 

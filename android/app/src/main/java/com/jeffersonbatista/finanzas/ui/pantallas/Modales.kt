@@ -50,7 +50,7 @@ private fun ModalAhorro(c: Compromiso, r: RespuestaCompromiso, vm: AppViewModel)
     var explicando by remember(c.clave) { mutableStateOf(false) }
     var razon by remember(c.clave) { mutableStateOf("") }
     val quedan = Compromisos.MAX_POSPONER - r.pospuesto
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = {},
         title = { Text(if (explicando) "¿Por qué no pudiste?" else "Primero tu ahorro") },
         text = {

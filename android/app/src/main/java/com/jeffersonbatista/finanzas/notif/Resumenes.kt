@@ -12,6 +12,7 @@ import com.jeffersonbatista.finanzas.dominio.EstadoLimite
 import com.jeffersonbatista.finanzas.dominio.Presupuesto
 import com.jeffersonbatista.finanzas.dominio.Quincena
 import com.jeffersonbatista.finanzas.dominio.pesos
+import com.jeffersonbatista.finanzas.dominio.plural
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -57,7 +58,7 @@ object Resumenes {
             .groupBy({ it.first }, { it.second })
             .mapValues { (_, l) -> l.sum() }
             .maxByOrNull { it.value }
-        val titulo = "Tu semana: ${pesos(total, compacto = true)} en ${semana.size} gasto(s)"
+        val titulo = "Tu semana: ${pesos(total, compacto = true)} en ${plural(semana.size, "gasto", "gastos")}"
         val partes = mutableListOf<String>()
         mayor?.let { partes += "Donde más: ${cats[it.key] ?: it.key} (${pesos(it.value, compacto = true)})." }
         if (limite != null && limite.activo && limite.diasRestantes > 1) {

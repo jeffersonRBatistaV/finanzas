@@ -41,6 +41,8 @@ data class CambioCategoria(val categoria: Categoria, val actual: Long, val anter
     val diferencia: Long get() = actual - anterior
 }
 
+data class DiaMovimientos(val fecha: LocalDate, val total: Long, val movimientos: List<Transaccion>)
+
 object Analisis {
 
     fun ritmo(q: Quincena, hoy: LocalDate, gastado: Long, gastable: Long): Ritmo {
@@ -64,6 +66,13 @@ object Analisis {
 
     fun totalDe(txs: List<Transaccion>, q: Quincena, tasa: Double): Long =
         txs.filter { Calculos.cuenta(it) && q.contiene(LocalDate.parse(it.fecha)) }.sumOf { neto(it, tasa) }
+
+    /** Lo gastado menos lo reembolsado, en pesos. */
+    fun netoDe(txs: List<Transaccion>, tasa: Double): Long = txs.filter { Calculos.cuenta(it) }.sumOf { neto(it, tasa) }
+
+    /** Los movimientos agrupados por día, en el orden en que vienen. */
+    fun porDias(txs: List<Transaccion>, tasa: Double): List<DiaMovimientos> =
+        txs.groupBy { it.fecha }.map { (f, l) -> DiaMovimientos(LocalDate.parse(f), netoDe(l, tasa), l) }
 
     /** Las últimas [n] quincenas hasta [hasta] (incluida), de la más vieja a la más nueva. */
     fun historial(txs: List<Transaccion>, hasta: Quincena, p: Presupuesto, n: Int = 6): List<TotalQuincena> {

@@ -31,6 +31,12 @@ data class EstadoLimite(
 }
 
 object Limite {
+    /** Qué pasa con el límite de hoy si gastas [monto]. */
+    fun efecto(l: EstadoLimite, monto: Long): String {
+        val queda = l.quedaHoy - monto
+        return if (queda >= 0L) "Hoy te quedarán ${pesosEnteros(queda)}." else "Te pasarás por ${pesosEnteros(-queda)} del límite de hoy."
+    }
+
     /**
      * Cada día arranca con (lo que queda ÷ días que faltan), pero nunca sube por lo que no gastaste:
      * esa diferencia se guarda. Si te pasas, los días siguientes bajan. El dinero que entra

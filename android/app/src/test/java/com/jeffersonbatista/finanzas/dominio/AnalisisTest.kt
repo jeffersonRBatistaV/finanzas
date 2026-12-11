@@ -131,7 +131,7 @@ class ResumenesYSubidasTest {
     @Test fun textoDeLaSemana() {
         val txs = listOf(g("1", 30_000, "2026-12-06", "A", "comida"), g("2", 10_000, "2026-11-20", "B", "comida"))
         val (titulo, _) = com.jeffersonbatista.finanzas.notif.Resumenes.textoSemana(d("2026-12-06"), txs, emptyMap(), Presupuesto())
-        assertEquals("Tu semana: RD$300 en 1 gasto(s)", titulo)
+        assertEquals("Tu semana: RD$300 en 1 gasto", titulo)
     }
 }
 

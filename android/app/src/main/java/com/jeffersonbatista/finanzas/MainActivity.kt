@@ -59,7 +59,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -75,7 +74,9 @@ import com.jeffersonbatista.finanzas.ui.pantallas.PantallaAnalisis
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaMovimientos
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaPanel
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaPlan
+import com.jeffersonbatista.finanzas.ui.pantallas.TituloBarra
 import com.jeffersonbatista.finanzas.ui.pantallas.rango
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.jeffersonbatista.finanzas.ui.tema.FondoCaribe
 import com.jeffersonbatista.finanzas.ui.tema.Mar
 import com.jeffersonbatista.finanzas.ui.tema.TemaFinanzas
@@ -109,7 +110,8 @@ class MainActivity : FragmentActivity() {
         // La app es siempre clara, aunque el teléfono esté en modo oscuro
         val claro = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(claro, claro)
-        destinoPedido.value = intent.getStringExtra(EXTRA_DESTINO)
+        // Al girar el teléfono se vuelve a crear con el mismo intent: no hay que repetir lo pedido
+        if (savedInstanceState == null) destinoPedido.value = intent.getStringExtra(EXTRA_DESTINO)
         if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null) {
             permisoNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
@@ -204,7 +206,8 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
     val mensaje by vm.mensaje.collectAsStateWithLifecycle()
     val pedido by destinoPedido.collectAsStateWithLifecycle()
     val cats by vm.categorias.collectAsStateWithLifecycle()
-    var registrando by remember { mutableStateOf(false) }
+    val limite by vm.limite.collectAsStateWithLifecycle()
+    var registrando by rememberSaveable { mutableStateOf(false) }
 
     fun ir(destino: String) = nav.navigate(destino) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -250,14 +253,11 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                 modifier = Modifier.hazeEffect(haze, VidrioBarra),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = {
-                    Text(
-                        when (ruta) {
-                            "panel" -> "Quincena del ${rango(q)}"
-                            "analisis" -> "Análisis"
-                            else -> DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas"
-                        },
-                        fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    when (ruta) {
+                        "panel" -> TituloBarra("Quincena del ${rango(q)}", rango(q))
+                        "analisis" -> TituloBarra("Análisis")
+                        else -> TituloBarra(DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas")
+                    }
                 },
                 navigationIcon = {
                     if (ruta == "analisis") {
@@ -304,7 +304,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
         com.jeffersonbatista.finanzas.ui.pantallas.ModalesInicio(vm) { ir(it) }
     }
     if (registrando) {
-        DialogoRegistro(cats, cerrar = { registrando = false }) { tipo, monto, fecha, comercio, cat, nota ->
+        DialogoRegistro(cats, cerrar = { registrando = false }, limite = limite) { tipo, monto, fecha, comercio, cat, nota ->
             vm.anotar(tipo, monto, fecha, comercio, cat, nota)
         }
     }

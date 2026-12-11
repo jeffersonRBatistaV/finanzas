@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -129,11 +128,11 @@ private fun DialogoMeta(
     var aporte by remember { mutableStateOf(meta?.let { (it.aporteMensualCentavos / 100).toString() } ?: "") }
     val o = aCentavos(objetivo)
     val a = aCentavos(aporte.ifBlank { "0" })
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = cerrar,
         title = { Text(if (meta == null) "Nueva meta" else "Editar meta") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 androidx.compose.material3.OutlinedTextField(
                     nombre, { nombre = it }, label = { Text("Nombre (viaje, carro, estudios…)") }, singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -161,7 +160,7 @@ private fun DialogoMeta(
 private fun DialogoMonto(titulo: String, sugerido: Long, cerrar: () -> Unit, guardar: (Long) -> Unit) {
     var texto by remember { mutableStateOf((sugerido / 100).toString()) }
     val monto = aCentavos(texto)
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = cerrar,
         title = { Text(titulo) },
         text = { CampoMonto(texto, { texto = it }) },
