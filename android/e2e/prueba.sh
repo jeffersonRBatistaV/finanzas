@@ -96,6 +96,9 @@ ir anotar 11-anotar-vacio
 tocar_texto "Monto (RD" && sleep 1 && adb shell input text 5000
 tocar_texto "Comercio" && sleep 1 && adb shell input text SHELL
 sleep 1
+# El teclado tapa "Guardar" en pantallas pequeñas: el primer "atrás" solo lo cierra
+adb shell input keyevent KEYCODE_BACK
+sleep 1
 captura 12-anotar-lleno
 tocar_texto "Guardar"
 sleep 3
@@ -127,6 +130,8 @@ sleep 1
 tocar_texto "Nombre"
 sleep 1
 adb shell input text Mascotas
+sleep 1
+adb shell input keyevent KEYCODE_BACK
 sleep 1
 captura 06c-nueva-categoria
 tocar_texto "Guardar"

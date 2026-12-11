@@ -180,7 +180,8 @@ object Consejos {
             val antes = plazo(deuda, p.pagoTarjetaMensual) - plazo(deuda, p.pagoTarjetaMensual + 1_000_00L)
             if (antes > 0) l += Consejo("tarjeta", "Con ${rd(1_000_00L)} más al mes terminas la tarjeta ${meses(antes)} antes, sin contar intereses.", Tono.NEUTRO)
         }
-        Calculos.metas(f.metas, f.aportes, p, hoy).firstOrNull { it.ahorrado < it.meta.metaCentavos && it.meta.aporteMensualCentavos > 0L }?.let { e ->
+        // Solo metas tuyas: sin ninguna, Calculos.metas devuelve una de ejemplo
+        Calculos.metas(f.metas, f.aportes, p, hoy).filter { e -> f.metas.any { it.id == e.meta.id } }.firstOrNull { it.ahorrado < it.meta.metaCentavos && it.meta.aporteMensualCentavos > 0L }?.let { e ->
             val falta = e.meta.metaCentavos - e.ahorrado
             val antes = plazo(falta, e.meta.aporteMensualCentavos) - plazo(falta, e.meta.aporteMensualCentavos + 500_00L)
             if (antes > 0) l += Consejo("metas", "Con ${rd(500_00L)} más al mes llegas a ${e.meta.nombre} ${meses(antes)} antes.", Tono.NEUTRO)
