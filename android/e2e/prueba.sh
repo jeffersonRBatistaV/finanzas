@@ -97,7 +97,7 @@ ver_texto() {
 }
 # Baja hasta que el texto quede en el centro de la pantalla, lejos de las barras que lo taparían
 bajar_hasta() {
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
+  for _ in $(seq 1 30); do
     y=$(coords_de "$1" | cut -d' ' -f2)
     if [ -n "$y" ] && [ "$y" -lt $((ALTO * 3 / 4)) ]; then return 0; fi
     adb shell input swipe $((ANCHO / 2)) $((ALTO * 3 / 5)) $((ANCHO / 2)) $((ALTO * 2 / 5)) 400
@@ -184,13 +184,15 @@ cerrar_avisos() {
 abrir
 ir ajustes 20-ajustes
 poner_cobro "Ingreso del día 15"
-poner_cobro "Ingreso del día 30"
-ir panel 21-pregunta-ahorro
+# Con el primer cobro ya pregunta, encima de la pantalla en que estés
+captura 21-pregunta-ahorro
 ver_texto "Primero tu ahorro" || { echo "No preguntó por el ahorro"; exit 1; }
 tocar_texto "Más tarde"
 sleep 2
 cerrar_avisos
-captura 22-panel-con-cobros
+poner_cobro "Ingreso del día 30"
+cerrar_avisos
+ir panel 22-panel-con-cobros
 ver_texto "Hoy puedes gastar" || { echo "No salió el límite diario"; exit 1; }
 abrir
 ver_texto "última vez" || { echo "No insistió con el ahorro"; exit 1; }
