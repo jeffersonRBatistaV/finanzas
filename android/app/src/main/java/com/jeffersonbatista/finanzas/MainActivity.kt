@@ -256,7 +256,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                             "analisis" -> "Análisis"
                             else -> DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas"
                         },
-                        fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {

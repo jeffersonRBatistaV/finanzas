@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import com.jeffersonbatista.finanzas.R
 import com.jeffersonbatista.finanzas.dominio.Nivel
 
@@ -93,7 +94,7 @@ val BricolageEstrecha = FontFamily(bricolage(700, 75f))
 private val PublicSans = FontFamily(publicSans(400), publicSans(500), publicSans(600), publicSans(700))
 
 private fun TextStyle.titulo() = copy(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold)
-private fun TextStyle.texto() = copy(fontFamily = PublicSans)
+private fun TextStyle.texto() = copy(fontFamily = PublicSans, letterSpacing = 0.sp)
 
 private val Letras = Typography().let { t ->
     Typography(

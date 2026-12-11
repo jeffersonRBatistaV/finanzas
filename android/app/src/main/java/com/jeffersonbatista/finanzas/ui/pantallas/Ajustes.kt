@@ -68,7 +68,6 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
             Text(estado, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { vm.guardarServidor(url, token); token = "" }) { Text("Guardar y sincronizar") }
-                OutlinedButton(onClick = { vm.sincronizarAhora() }) { Text("Sincronizar") }
             }
         }
 

@@ -96,7 +96,7 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
         }
         OutlinedTextField(
             texto, vm::buscar,
-            placeholder = { Text("Buscar comercio o nota", maxLines = 1) },
+            placeholder = { Text("Comercio o nota", maxLines = 1) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = { if (buscando) IconButton(onClick = { vm.buscar("") }) { Icon(Icons.Filled.Close, "Borrar búsqueda") } },
             singleLine = true,

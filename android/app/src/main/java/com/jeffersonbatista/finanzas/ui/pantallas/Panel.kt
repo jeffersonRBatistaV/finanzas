@@ -115,12 +115,14 @@ fun PantallaPanel(vm: AppViewModel, ir: (String) -> Unit, padding: PaddingValues
 private fun TarjetaPrincipal(r: ResumenPanel, l: EstadoLimite?, compromisos: List<Compromiso>, estado: String) {
     var detalle by rememberSaveable { mutableStateOf(false) }
     val cobro = diaSemana(r.quincena.fin.plusDays(1))
-    val grande = l?.quedaHoy ?: r.disponible
+    val sinIngresos = r.ingreso + r.ingresosExtra == 0L
+    val grande = if (sinIngresos) r.gastado else l?.quedaHoy ?: r.disponible
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp))) {
         Guilloche(Modifier.align(Alignment.TopEnd).offset(x = 70.dp, y = (-70).dp).size(230.dp))
         Column(Modifier.fillMaxWidth().vidrio(30.dp).padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 when {
+                    sinIngresos -> "Has gastado"
                     grande < 0L -> if (l != null) "Hoy te pasaste por" else "Te pasaste por"
                     l == null -> "Te quedan para gastar"
                     grande < 100L -> "Hoy no gastes más"
@@ -132,6 +134,7 @@ private fun TarjetaPrincipal(r: ResumenPanel, l: EstadoLimite?, compromisos: Lis
             CifraGrande(kotlin.math.abs(grande), if (grande < 0L) ColoresNivel.excedido else MaterialTheme.colorScheme.onSurface)
             Text(
                 when {
+                    sinIngresos || (l == null && grande < 0L) -> "El próximo cobro es el $cobro."
                     l == null -> "hasta el cobro del $cobro"
                     l.libre < 0L -> "Te faltan ${pesosEnteros(-l.libre)} para llegar al cobro del $cobro."
                     else -> "Te quedan ${pesosEnteros(l.libre)} hasta el cobro del $cobro."
