@@ -5,12 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
+import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -77,11 +76,7 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
             Tarjeta(m.nombre) {
                 Fila("Ahorrado", pesos(e.ahorrado), destacado = true)
                 Fila("Meta", pesos(m.metaCentavos, compacto = true))
-                LinearProgressIndicator(
-                    progress = { (e.porcentaje / 100).toFloat() },
-                    modifier = Modifier.fillMaxWidth().height(10.dp),
-                    drawStopIndicator = {},
-                )
+                BarraFina((e.porcentaje / 100).toFloat(), ColoresNivel.ok)
                 Text("${e.porcentaje.toInt()}% de la meta", style = MaterialTheme.typography.bodySmall)
                 Fila("Aporte mensual", pesos(m.aporteMensualCentavos, compacto = true))
                 when {

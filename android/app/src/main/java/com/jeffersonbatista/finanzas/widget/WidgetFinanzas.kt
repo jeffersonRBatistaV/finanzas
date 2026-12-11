@@ -2,7 +2,6 @@ package com.jeffersonbatista.finanzas.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
@@ -33,6 +32,9 @@ import com.jeffersonbatista.finanzas.MainActivity
 import com.jeffersonbatista.finanzas.dominio.EstadoLimite
 import com.jeffersonbatista.finanzas.dominio.Nivel
 import com.jeffersonbatista.finanzas.dominio.pesos
+import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
+import com.jeffersonbatista.finanzas.ui.tema.EsquemaClaro
+import com.jeffersonbatista.finanzas.ui.tema.Papel
 import java.time.LocalDate
 
 private data class FilaWidget(val nombre: String, val progreso: Float, val nivel: Nivel)
@@ -50,7 +52,7 @@ class WidgetFinanzas : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val datos = cargar(context)
-        provideContent { GlanceTheme { Contenido(datos) } }
+        provideContent { GlanceTheme(androidx.glance.material3.ColorProviders(EsquemaClaro, EsquemaClaro)) { Contenido(datos) } }
     }
 
     private suspend fun cargar(context: Context): DatosWidget {
@@ -71,7 +73,7 @@ class WidgetFinanzas : GlanceAppWidget() {
         val suave = GlanceTheme.colors.onSurfaceVariant
         fun monto(c: Long, compacto: Boolean = true) = if (d.oculto) "RD$•••" else pesos(c, compacto = compacto)
         Column(
-            GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground).cornerRadius(20.dp)
+            GlanceModifier.fillMaxSize().background(ColorProvider(Papel)).cornerRadius(20.dp)
                 .padding(14.dp).clickable(actionStartActivity<MainActivity>()),
         ) {
             // Sin ingresos configurados no hay límite: se muestra lo disponible
@@ -88,7 +90,7 @@ class WidgetFinanzas : GlanceAppWidget() {
             Text(
                 monto(grande, compacto = false),
                 style = TextStyle(
-                    color = if (grande < 0L) ColorProvider(Color(0xFFC62828)) else texto,
+                    color = if (grande < 0L) ColorProvider(ColoresNivel.excedido) else texto,
                     fontSize = 24.sp, fontWeight = FontWeight.Bold,
                 ),
             )
@@ -108,9 +110,9 @@ class WidgetFinanzas : GlanceAppWidget() {
                     modifier = GlanceModifier.fillMaxWidth().height(6.dp),
                     color = ColorProvider(
                         when (f.nivel) {
-                            Nivel.OK -> Color(0xFF2E7D5B)
-                            Nivel.AVISO -> Color(0xFFE0A100)
-                            Nivel.EXCEDIDO -> Color(0xFFC62828)
+                            Nivel.OK -> ColoresNivel.ok
+                            Nivel.AVISO -> ColoresNivel.aviso
+                            Nivel.EXCEDIDO -> ColoresNivel.excedido
                         },
                     ),
                     backgroundColor = GlanceTheme.colors.surfaceVariant,

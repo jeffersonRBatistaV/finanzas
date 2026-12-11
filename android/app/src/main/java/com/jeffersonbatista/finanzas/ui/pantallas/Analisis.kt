@@ -65,7 +65,7 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::quincenaAnterior) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Quincena anterior") }
                 Text(
-                    "${fechaCorta(q.inicio)} – ${fechaCorta(q.fin)}",
+                    rango(q),
                     Modifier.weight(1f).clickable { vm.quincenaActual() },
                     style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 )
@@ -170,7 +170,7 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                     datos.topComercios.forEach { c ->
                         Row(Modifier.fillMaxWidth()) {
                             Text(c.nombre, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${c.veces}× · ${pesos(c.total, compacto = true)}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${pesos(c.total, compacto = true)} en ${c.veces}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -207,7 +207,7 @@ private fun CalendarioGasto(q: com.jeffersonbatista.finanzas.dominio.Quincena, d
     val dias = generateSequence(q.inicio) { it.plusDays(1) }.takeWhile { !it.isAfter(q.fin) }.toList()
     val hoy = java.time.LocalDate.now()
     val maximo = (diario.values.maxOrNull() ?: 0).coerceAtLeast(1)
-    val vacio = MaterialTheme.colorScheme.surfaceContainerHigh
+    val vacio = com.jeffersonbatista.finanzas.ui.tema.Pista
     androidx.compose.foundation.layout.FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -215,7 +215,7 @@ private fun CalendarioGasto(q: com.jeffersonbatista.finanzas.dominio.Quincena, d
         dias.forEach { d ->
             val g = diario[d] ?: 0
             val color = when {
-                d.isAfter(hoy) -> vacio.copy(alpha = 0.4f)
+                d.isAfter(hoy) -> vacio.copy(alpha = 0.04f)
                 g <= 0 -> vacio
                 presupuestoDia > 0 && g > presupuestoDia -> ColoresNivel.excedido.copy(alpha = (0.35f + 0.65f * g / maximo).coerceAtMost(1f))
                 else -> ColoresNivel.ok.copy(alpha = (0.3f + 0.7f * g / maximo).coerceAtMost(1f))

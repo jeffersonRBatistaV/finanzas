@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -17,29 +15,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.jeffersonbatista.finanzas.dominio.Quincena
+import com.jeffersonbatista.finanzas.ui.tema.Bricolage
+import com.jeffersonbatista.finanzas.ui.tema.vidrio
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 val ES: Locale = Locale.forLanguageTag("es-DO")
 private val CORTA = DateTimeFormatter.ofPattern("d MMM", ES)
+private val DIA_SEMANA = DateTimeFormatter.ofPattern("EEEE d", ES)
 private val LARGA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES)
 
-fun fechaCorta(d: LocalDate): String = d.format(CORTA)
+fun fechaCorta(d: LocalDate): String = d.format(CORTA).replace(".", "")
+
+/** "lunes 15" */
+fun diaSemana(d: LocalDate): String = d.format(DIA_SEMANA)
+
+/** "30 nov al 14 dic" */
+fun rango(q: Quincena): String = "${fechaCorta(q.inicio)} al ${fechaCorta(q.fin)}"
+
 fun fechaLarga(d: LocalDate): String = d.format(LARGA).replaceFirstChar { it.uppercase() }
 
 @Composable
 fun Tarjeta(titulo: String? = null, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (titulo != null) {
-                Text(titulo, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            contenido()
-        }
+    Column(modifier.fillMaxWidth().vidrio().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (titulo != null) Text(titulo, style = MaterialTheme.typography.titleMedium)
+        contenido()
     }
 }
 
@@ -54,8 +56,9 @@ fun Fila(etiqueta: String, valor: String, destacado: Boolean = false) {
             valor,
             maxLines = 1,
             softWrap = false,
-            style = if (destacado) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-            fontWeight = if (destacado) FontWeight.SemiBold else FontWeight.Normal,
+            style = if (destacado) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+            fontFamily = Bricolage,
+            fontWeight = FontWeight.SemiBold,
         )
     }
 }

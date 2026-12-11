@@ -31,6 +31,9 @@ fun pesos(centavos: Long, moneda: String = "DOP", compacto: Boolean = false): St
     return "$signo$simbolo$texto"
 }
 
+/** Sin centavos, redondeado hacia cero: para cifras que se leen de un vistazo. */
+fun pesosEnteros(centavos: Long): String = pesos(centavos / 100 * 100, compacto = true)
+
 /** "1,234.5" -> 123450. Acepta coma de miles y punto decimal. Devuelve null si no es válido. */
 fun aCentavos(texto: String): Long? {
     val limpio = texto.trim().replace(",", "").replace("RD$", "").replace("US$", "").replace("$", "")

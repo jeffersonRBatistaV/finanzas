@@ -167,7 +167,7 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
                 Text("Toca uno para recuperarlo.", style = MaterialTheme.typography.bodySmall)
                 borradas.take(15).forEach { t ->
                     Row(Modifier.fillMaxWidth().clickable { vm.restaurar(t) }.padding(vertical = 6.dp)) {
-                        Text("${t.fecha.substring(5)} · ${t.comercio.ifBlank { t.tipo }}", Modifier.weight(1f), maxLines = 1)
+                        Text("${fechaCorta(java.time.LocalDate.parse(t.fecha))}, ${t.comercio.ifBlank { t.tipo }}", Modifier.weight(1f), maxLines = 1)
                         Text(pesos(t.montoCentavos, t.moneda), color = MaterialTheme.colorScheme.primary)
                     }
                 }
@@ -179,7 +179,7 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
             if (registro.isEmpty()) {
                 Text("Aún no se ha leído ninguna.", style = MaterialTheme.typography.bodySmall)
             } else {
-                Text("✓ registrada · ✗ no se entendió el formato", style = MaterialTheme.typography.bodySmall)
+                Text("✓ registrada, ✗ no se entendió el formato", style = MaterialTheme.typography.bodySmall)
                 registro.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         }

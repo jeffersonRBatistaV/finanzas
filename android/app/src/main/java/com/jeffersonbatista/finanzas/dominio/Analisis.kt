@@ -41,10 +41,6 @@ data class CambioCategoria(val categoria: Categoria, val actual: Long, val anter
     val diferencia: Long get() = actual - anterior
 }
 
-enum class Tono { BUENO, NEUTRO, ALERTA }
-
-data class Hallazgo(val texto: String, val tono: Tono)
-
 object Analisis {
 
     fun ritmo(q: Quincena, hoy: LocalDate, gastado: Long, gastable: Long): Ritmo {
@@ -134,44 +130,4 @@ object Analisis {
                 )
             }
             .sortedByDescending { it.montoTipico }
-
-    /** Frases cortas que explican la quincena, de la más importante a la menos. */
-    fun hallazgos(
-        resumen: ResumenPanel,
-        ritmo: Ritmo,
-        cambios: List<CambioCategoria>,
-        recurrentes: List<Recurrente>,
-        hoy: LocalDate,
-    ): List<Hallazgo> {
-        val h = mutableListOf<Hallazgo>()
-        if (ritmo.gastable > 0 && ritmo.diasTranscurridos in 2 until ritmo.diasTotales) {
-            val dif = ritmo.proyeccion - ritmo.gastable
-            if (dif > 0) {
-                h += Hallazgo("A este ritmo te pasarás por ${pesos(dif, compacto = true)} al cierre.", Tono.ALERTA)
-            } else {
-                h += Hallazgo("Vas bien: a este ritmo cerrarás con ${pesos(-dif, compacto = true)} de sobra.", Tono.BUENO)
-            }
-        }
-        resumen.categorias.filter { it.nivel == Nivel.EXCEDIDO }.forEach {
-            val tope = it.categoria.topeCentavos ?: 0
-            h += Hallazgo("${it.categoria.nombre}: ${pesos(it.gastadoCentavos - tope, compacto = true)} por encima del tope.", Tono.ALERTA)
-        }
-        cambios.firstOrNull { it.anterior > 0 && it.diferencia > 0 && it.diferencia * 4 >= it.anterior }?.let {
-            val pct = it.diferencia * 100 / it.anterior
-            h += Hallazgo("${it.categoria.nombre} sube $pct % frente a la quincena pasada.", Tono.NEUTRO)
-        }
-        cambios.firstOrNull { it.anterior > 0 && it.diferencia < 0 && -it.diferencia * 4 >= it.anterior }?.let {
-            h += Hallazgo("${it.categoria.nombre} baja ${pesos(-it.diferencia, compacto = true)} frente a la quincena pasada.", Tono.BUENO)
-        }
-        recurrentes.filter { it.subioA != null }.forEach {
-            h += Hallazgo("${it.comercio} subió de ${pesos(it.montoTipico, compacto = true)} a ${pesos(it.subioA!!, compacto = true)}.", Tono.ALERTA)
-        }
-        recurrentes.filter { !it.proxima.isAfter(hoy.plusDays(3)) }.forEach {
-            h += Hallazgo("${it.comercio} cobra ~${pesos(it.montoTipico, compacto = true)} el ${it.proxima.dayOfMonth}.", Tono.NEUTRO)
-        }
-        if (resumen.sinCategoria > 0) {
-            h += Hallazgo("${resumen.sinCategoria} gasto(s) sin categoría: clasifícalos para que los topes sean exactos.", Tono.NEUTRO)
-        }
-        return h
-    }
 }

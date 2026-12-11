@@ -105,6 +105,9 @@ ver_texto "Pasaste el tope de Combustible" || { echo "No salió el modal del top
 tocar_texto "Entendido"
 sleep 2
 captura 14-panel-con-gasto
+adb shell input swipe $((ANCHO / 2)) $((ALTO * 4 / 5)) $((ANCHO / 2)) $((ALTO / 5)) 300
+sleep 1
+captura 15-panel-abajo
 abrir
 if ver_texto "Pasaste el tope de Combustible"; then echo "El modal se repitió"; exit 1; fi
 

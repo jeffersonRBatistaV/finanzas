@@ -22,7 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.jeffersonbatista.finanzas.ui.tema.FondoCaribe
 import com.jeffersonbatista.finanzas.dominio.aCentavos
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 
@@ -35,7 +37,8 @@ fun PantallaBienvenida(vm: AppViewModel, terminar: () -> Unit) {
     var ingreso15 by remember { mutableStateOf("") }
     var ingreso30 by remember { mutableStateOf("") }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    FondoCaribe()
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Column(
             Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),

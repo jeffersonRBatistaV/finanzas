@@ -21,7 +21,8 @@ import com.jeffersonbatista.finanzas.notif.Recordatorios
 import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.CambioCategoria
 import com.jeffersonbatista.finanzas.dominio.Comercio
-import com.jeffersonbatista.finanzas.dominio.Hallazgo
+import com.jeffersonbatista.finanzas.dominio.Consejo
+import com.jeffersonbatista.finanzas.dominio.Consejos
 import com.jeffersonbatista.finanzas.dominio.Recurrente
 import com.jeffersonbatista.finanzas.dominio.Ritmo
 import com.jeffersonbatista.finanzas.dominio.TotalQuincena
@@ -43,7 +44,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Todo lo que muestran el Panel (ritmo, hallazgos) y la pestaña Análisis. */
+/** Todo lo que muestra la pantalla Análisis. */
 data class DatosAnalisis(
     val resumen: ResumenPanel,
     val ritmo: Ritmo,
@@ -53,7 +54,6 @@ data class DatosAnalisis(
     val comparacion: List<CambioCategoria>,
     val topComercios: List<Comercio>,
     val recurrentes: List<Recurrente>,
-    val hallazgos: List<Hallazgo>,
     val esActual: Boolean,
     val diario: Map<LocalDate, Long> = emptyMap(),
 )
@@ -117,6 +117,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Límite de gasto de hoy (siempre de la quincena actual). */
     val limite: StateFlow<EstadoLimite?> = combine(foto, _hoy) { f, hoy -> f.limite(hoy) }.estado(null)
+
+    val consejos: StateFlow<List<Consejo>> = combine(foto, _hoy) { f, hoy -> Consejos.todos(f, hoy) }.estado(emptyList())
 
     /** Lo apartado en la quincena actual: ahorro, tarjeta, pagos fijos y suscripciones. */
     val compromisos: StateFlow<List<Compromiso>> = combine(foto, _hoy) { f, hoy -> f.compromisos(hoy) }.estado(emptyList())
@@ -197,7 +199,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             comparacion,
             Analisis.topComercios(txs, q, p.tasaUsdDop),
             recurrentes,
-            Analisis.hallazgos(r, ritmo, comparacion, recurrentes, hoy),
             q.contiene(hoy),
             diario,
         )

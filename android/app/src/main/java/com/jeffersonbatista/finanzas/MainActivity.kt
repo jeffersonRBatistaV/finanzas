@@ -11,7 +11,17 @@ import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
@@ -22,36 +32,35 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Insights
-import androidx.compose.material.icons.filled.ReceiptLong
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
@@ -66,17 +75,25 @@ import com.jeffersonbatista.finanzas.ui.pantallas.PantallaAnalisis
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaMovimientos
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaPanel
 import com.jeffersonbatista.finanzas.ui.pantallas.PantallaPlan
+import com.jeffersonbatista.finanzas.ui.pantallas.rango
+import com.jeffersonbatista.finanzas.ui.tema.FondoCaribe
+import com.jeffersonbatista.finanzas.ui.tema.Mar
 import com.jeffersonbatista.finanzas.ui.tema.TemaFinanzas
+import com.jeffersonbatista.finanzas.ui.tema.Tinta
+import com.jeffersonbatista.finanzas.ui.tema.TintaSuave
+import com.jeffersonbatista.finanzas.ui.tema.VidrioBarra
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 
-private data class Destino(val ruta: String, val nombre: String, val icono: ImageVector)
+private data class Destino(val ruta: String, val nombre: String)
 
 private val DESTINOS = listOf(
-    Destino("panel", "Panel", Icons.Filled.Dashboard),
-    Destino("movimientos", "Lista", Icons.Filled.ReceiptLong),
-    Destino("analisis", "Análisis", Icons.Filled.Insights),
-    Destino("plan", "Plan", Icons.Filled.CreditCard),
-    Destino("ajustes", "Ajustes", Icons.Filled.Settings),
+    Destino("panel", "Panel"),
+    Destino("movimientos", "Movimientos"),
+    Destino("plan", "Metas"),
+    Destino("ajustes", "Ajustes"),
 )
 
 class MainActivity : FragmentActivity() {
@@ -89,7 +106,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // La app es siempre clara, aunque el teléfono esté en modo oscuro
+        val claro = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(claro, claro)
         destinoPedido.value = intent.getStringExtra(EXTRA_DESTINO)
         if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null) {
             permisoNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -221,10 +240,30 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
         }
     }
 
+    val haze = remember { HazeState() }
+    val q by vm.quincena.collectAsStateWithLifecycle()
     Scaffold(
+        containerColor = Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             TopAppBar(
-                title = { Text(if (ruta == "movimientos") "Movimientos" else DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas") },
+                modifier = Modifier.hazeEffect(haze, VidrioBarra),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
+                title = {
+                    Text(
+                        when (ruta) {
+                            "panel" -> "Quincena del ${rango(q)}"
+                            "analisis" -> "Análisis"
+                            else -> DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas"
+                        },
+                        fontSize = 19.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                navigationIcon = {
+                    if (ruta == "analisis") {
+                        IconButton(onClick = { ir("panel") }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver al Panel") }
+                    }
+                },
                 actions = {
                     val oculto = com.jeffersonbatista.finanzas.dominio.Privacidad.oculto
                     IconButton(onClick = { vm.alternarPrivacidad() }) {
@@ -234,31 +273,29 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                 },
             )
         },
-        bottomBar = {
-            NavigationBar {
-                DESTINOS.forEach { d ->
-                    NavigationBarItem(
-                        selected = ruta == d.ruta,
-                        onClick = { ir(d.ruta) },
-                        icon = { Icon(d.icono, null) },
-                        label = { Text(d.nombre, maxLines = 1) },
-                    )
-                }
-            }
-        },
+        bottomBar = { BarraInferior(if (ruta == "analisis") "panel" else ruta, Modifier.hazeEffect(haze, VidrioBarra)) { ir(it) } },
         floatingActionButton = {
             if (ruta == "panel" || ruta == "movimientos") {
-                FloatingActionButton(onClick = { registrando = true }) { Icon(Icons.Filled.Add, "Anotar") }
+                ExtendedFloatingActionButton(
+                    onClick = { registrando = true },
+                    shape = CircleShape,
+                    containerColor = Tinta,
+                    contentColor = Color(0xFFF4F6F2),
+                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
+                ) { Text("+ Anotar", fontWeight = FontWeight.SemiBold) }
             }
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { padding ->
-        NavHost(nav, startDestination = "panel") {
-            composable("panel") { PantallaPanel(vm, { ir("movimientos") }, padding) }
-            composable("movimientos") { PantallaMovimientos(vm, padding) }
-            composable("analisis") { PantallaAnalisis(vm, padding) }
-            composable("plan") { PantallaPlan(vm, padding) }
-            composable("ajustes") { PantallaAjustes(vm, padding, pedirPermisoNotif) }
+        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+            FondoCaribe()
+            NavHost(nav, startDestination = "panel") {
+                composable("panel") { PantallaPanel(vm, { ir(it) }, padding) }
+                composable("movimientos") { PantallaMovimientos(vm, padding) }
+                composable("analisis") { PantallaAnalisis(vm, padding) }
+                composable("plan") { PantallaPlan(vm, padding) }
+                composable("ajustes") { PantallaAjustes(vm, padding, pedirPermisoNotif) }
+            }
         }
     }
 
@@ -273,9 +310,35 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
     }
 }
 
+/** Barra de vidrio: solo nombres, con una rayita bajo la pestaña activa. */
+@Composable
+private fun BarraInferior(activa: String, modifier: Modifier, ir: (String) -> Unit) {
+    Column(modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.9f)))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(60.dp)) {
+            DESTINOS.forEach { d ->
+                val es = activa == d.ruta
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().selectable(selected = es, role = Role.Tab) { ir(d.ruta) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        d.nombre, maxLines = 1, softWrap = false, fontSize = 13.sp,
+                        fontWeight = if (es) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (es) Tinta else TintaSuave,
+                    )
+                    Box(Modifier.padding(top = 5.dp).size(22.dp, 3.dp).background(if (es) Mar else Color.Transparent, CircleShape))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun PantallaBloqueo(desbloquear: () -> Unit) {
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    FondoCaribe()
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Box(contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))

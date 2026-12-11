@@ -21,7 +21,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,11 +47,13 @@ import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
 import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
-import com.jeffersonbatista.finanzas.ui.tema.iconoTipo
-import androidx.compose.foundation.background
+import com.jeffersonbatista.finanzas.ui.tema.Bricolage
+import com.jeffersonbatista.finanzas.ui.tema.vidrio
+import com.jeffersonbatista.finanzas.ui.tema.vidrioSol
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import java.time.LocalDate
 
 private val NOMBRE_TIPO = mapOf(
@@ -86,7 +87,7 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = vm::quincenaAnterior) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Quincena anterior") }
             Text(
-                "${fechaCorta(q.inicio)} – ${fechaCorta(q.fin)}",
+                rango(q),
                 modifier = Modifier.weight(1f).clickable { vm.quincenaActual() },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
@@ -95,10 +96,16 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
         }
         OutlinedTextField(
             texto, vm::buscar,
-            placeholder = { Text("Buscar comercio o nota en todo el historial") },
+            placeholder = { Text("Buscar comercio o nota", maxLines = 1) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
             trailingIcon = { if (buscando) IconButton(onClick = { vm.buscar("") }) { Icon(Icons.Filled.Close, "Borrar búsqueda") } },
             singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = Color.White.copy(alpha = 0.5f),
+                focusedContainerColor = Color.White.copy(alpha = 0.7f),
+                unfocusedBorderColor = Color.White.copy(alpha = 0.9f),
+            ),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
         Row(
@@ -112,7 +119,7 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
         }
         if (txs.isNotEmpty() && (buscando || filtro != null)) {
             Text(
-                "${txs.size} movimiento(s) · ${pesos(total)}" + if (buscando) " en todo el historial" else "",
+                "${txs.size} movimiento(s), ${pesos(total)}" + if (buscando) " en todo el historial" else "",
                 Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -121,21 +128,11 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
         if (txs.isEmpty()) {
             Text(if (buscando || filtro != null) "Nada coincide con el filtro." else "No hay movimientos en esta quincena.", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 88.dp)) {
-            txs.groupBy { it.fecha }.forEach { (fecha, delDia) ->
-                item(key = "f-$fecha") {
-                    Text(
-                        fechaLarga(LocalDate.parse(fecha)),
-                        Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-                items(delDia, key = { it.id }) { t ->
-                    FilaMovimiento(t, nombres[t.categoriaId]) { abierta = t }
-                    HorizontalDivider(Modifier.padding(start = 16.dp))
-                }
-            }
+        LazyColumn(
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = padding.calculateBottomPadding() + 88.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(txs, key = { it.id }) { t -> FilaMovimiento(t, nombres[t.categoriaId]) { abierta = t } }
         }
     }
     abierta?.let { t -> DialogoMovimiento(t, cats, vm) { abierta = null } }
@@ -144,38 +141,39 @@ fun PantallaMovimientos(vm: AppViewModel, padding: PaddingValues) {
 @Composable
 private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Unit) {
     val sinCategoria = t.tipo == "gasto" && t.categoriaId == CATEGORIA_POR_DEFECTO && !t.categoriaManual
+    val entra = t.tipo == "reembolso" || t.tipo == "ingreso"
+    val detalle = listOfNotNull(
+        fechaCorta(LocalDate.parse(t.fecha)),
+        when {
+            sinCategoria -> "sin categoría"
+            t.tipo == "gasto" -> categoria ?: "Otros"
+            else -> NOMBRE_TIPO[t.tipo] ?: t.tipo
+        },
+        NOMBRE_FUENTE[t.fuente],
+        "sin sincronizar".takeIf { t.pendiente },
+    ).joinToString(", ")
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = alTocar).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().then(if (sinCategoria) Modifier.vidrioSol() else Modifier.vidrio(16.dp))
+            .clickable(onClick = alTocar).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.padding(end = 12.dp).size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(iconoTipo(t.tipo, t.categoriaId), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(
                 t.comercio.ifBlank { NOMBRE_TIPO[t.tipo] ?: t.tipo },
-                style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
-                when {
-                    sinCategoria -> "¿Categoría? Toca para elegir"
-                    t.tipo == "gasto" -> categoria ?: "Otros"
-                    else -> NOMBRE_TIPO[t.tipo] ?: t.tipo
-                } + if (t.pendiente) " · sin sincronizar" else "",
-                style = MaterialTheme.typography.bodySmall,
-                color = if (sinCategoria) ColoresNivel.aviso else MaterialTheme.colorScheme.onSurfaceVariant,
+                detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        val signo = if (t.tipo == "reembolso" || t.tipo == "ingreso") "+" else ""
+        val signo = if (entra) "+" else if (t.tipo == "consumo_credito") "" else "-"
         Text(
             signo + pesos(t.montoCentavos, t.moneda),
-            style = MaterialTheme.typography.bodyLarge,
-            color = when (t.tipo) {
-                "reembolso", "ingreso" -> ColoresNivel.ok
-                "consumo_credito" -> MaterialTheme.colorScheme.onSurfaceVariant
+            fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge, maxLines = 1,
+            color = when {
+                entra -> ColoresNivel.ok
+                t.tipo == "consumo_credito" -> MaterialTheme.colorScheme.onSurfaceVariant
                 else -> MaterialTheme.colorScheme.onSurface
             },
         )

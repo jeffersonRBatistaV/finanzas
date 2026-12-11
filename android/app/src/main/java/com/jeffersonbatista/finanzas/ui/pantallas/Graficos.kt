@@ -34,10 +34,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Paleta para categorías: tonos distinguibles en claro y oscuro. */
+/** Paleta para categorías: tonos de mar, sol y tierra, distinguibles entre sí. */
 val PALETA = listOf(
-    Color(0xFF2E7D5B), Color(0xFF3F6FD8), Color(0xFFE0A100), Color(0xFFC2185B),
-    Color(0xFF7E57C2), Color(0xFF00838F), Color(0xFFEF6C00), Color(0xFF6D4C41),
+    Color(0xFF2E6F9E), Color(0xFFE0A93A), Color(0xFF4EA08C), Color(0xFFB5543F),
+    Color(0xFF16283A), Color(0xFF8A9A3B), Color(0xFF8FB8D6), Color(0xFF8C6A4F),
 )
 
 fun colorCategoria(indice: Int): Color = PALETA[indice.mod(PALETA.size)]
@@ -56,7 +56,7 @@ private fun progresoAnimado(clave: Any?): Float {
 fun Dona(porciones: List<Porcion>, centro: String, subtitulo: String, diametro: Dp = 148.dp) {
     val total = porciones.sumOf { it.valor }.coerceAtLeast(1)
     val p = progresoAnimado(porciones.map { it.valor })
-    val pista = MaterialTheme.colorScheme.surfaceContainerHigh
+    val pista = com.jeffersonbatista.finanzas.ui.tema.Pista
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Box(Modifier.size(diametro), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(diametro)) {
@@ -84,7 +84,7 @@ fun Dona(porciones: List<Porcion>, centro: String, subtitulo: String, diametro: 
                     Box(Modifier.size(10.dp).background(s.color, CircleShape))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "${s.etiqueta} · ${s.valor * 100 / total}%",
+                        "${s.etiqueta}, ${s.valor * 100 / total} %",
                         style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
