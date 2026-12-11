@@ -58,6 +58,9 @@ ir() {
 if [ -n "$ANTERIOR" ] && [ -f "$ANTERIOR" ]; then
   echo "Instalando la versión anterior"
   adb install -r "$ANTERIOR"
+  # Sin esto queda abierto el diálogo del permiso y, tras el force-stop, Android le entrega a él
+  # el siguiente arranque: la app nunca se abre y parece que se cerró
+  adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
   adb shell am start -W -n $PKG/.MainActivity >/dev/null
   sleep 8
   sigue_viva "versión anterior"
