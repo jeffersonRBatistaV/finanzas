@@ -184,15 +184,14 @@ cerrar_avisos() {
 abrir
 ir ajustes 20-ajustes
 poner_cobro "Ingreso del día 15"
-# Con el primer cobro ya pregunta, encima de la pantalla en que estés
-captura 21-pregunta-ahorro
+poner_cobro "Ingreso del día 30"
+# Las preguntas solo salen sobre el Panel
+ir panel 21-pregunta-ahorro
 ver_texto "Primero tu ahorro" || { echo "No preguntó por el ahorro"; exit 1; }
 tocar_texto "Más tarde"
 sleep 2
 cerrar_avisos
-poner_cobro "Ingreso del día 30"
-cerrar_avisos
-ir panel 22-panel-con-cobros
+captura 22-panel-con-cobros
 ver_texto "Hoy puedes gastar" || { echo "No salió el límite diario"; exit 1; }
 abrir
 ver_texto "última vez" || { echo "No insistió con el ahorro"; exit 1; }

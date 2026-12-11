@@ -101,6 +101,9 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
                     val v = config[clave]
                     Text(
                         when {
+                            // Estos dos tienen un valor de fábrica que la app ya está usando
+                            v == null && clave == "pago_tarjeta_mensual" -> pesos(Presupuesto().pagoTarjetaMensual, compacto = true)
+                            v == null && clave == "tasa_usd_dop" -> Presupuesto().tasaUsdDop.toString()
                             v == null -> "Sin poner"
                             clave == "tasa_usd_dop" -> v
                             else -> aCentavos(v)?.let { pesos(it, compacto = true) } ?: v
