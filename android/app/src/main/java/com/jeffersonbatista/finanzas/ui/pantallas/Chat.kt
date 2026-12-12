@@ -145,14 +145,20 @@ fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
 private fun Burbuja(texto: String, propia: Boolean) {
     Box(Modifier.fillMaxWidth(), contentAlignment = if (propia) Alignment.CenterEnd else Alignment.CenterStart) {
         val forma = RoundedCornerShape(18.dp)
-        val base = Modifier.widthIn(max = 320.dp)
-        Text(
-            texto,
-            if (propia) base.background(Tinta, forma).padding(horizontal = 14.dp, vertical = 10.dp)
-            else base.vidrio(18.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-            color = if (propia) Color(0xFFF4F6F2) else MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        if (propia) {
+            Text(
+                texto,
+                Modifier.widthIn(max = 320.dp).background(Tinta, forma).padding(horizontal = 14.dp, vertical = 10.dp),
+                color = Color(0xFFF4F6F2),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        } else {
+            // La IA responde en Markdown: se dibuja con su formato
+            TextoMarkdown(
+                texto, MaterialTheme.colorScheme.onSurface,
+                Modifier.fillMaxWidth().vidrio(18.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
     }
 }
 

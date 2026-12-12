@@ -67,6 +67,7 @@ object Conversacion {
         - Antes de corregir o borrar un movimiento, búscalo para tener su id. Si hay varios posibles, pregunta cuál.
         - No puedes cambiar el servidor, el token ni el bloqueo, instalar actualizaciones, vaciar la papelera ni exportar: si lo piden, explica que eso se hace en Ajustes.
         - Da consejos concretos basados en los datos del usuario.
+        - Usa Markdown sencillo: negritas, listas y títulos cortos. Tablas solo pequeñas (máximo 3 columnas): la pantalla es angosta.
     """.trimIndent()
 
     /**
