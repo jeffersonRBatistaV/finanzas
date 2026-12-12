@@ -244,6 +244,13 @@ class Repositorio(
         Compromisos.confirmadosQueSobran(db.transacciones().todas(), pagos).forEach { borrar(it) }
     }
 
+    /** La mascota nace la primera vez; si ya nació (aquí o en otro celular, vía servidor), no se toca. */
+    suspend fun nacerMascota(hoy: LocalDate) {
+        if (db.config().todas().none { it.id == com.jeffersonbatista.finanzas.dominio.Mascota.CLAVE_NACIO && !it.borrado }) {
+            guardarConfig(com.jeffersonbatista.finanzas.dominio.Mascota.CLAVE_NACIO, hoy.toString())
+        }
+    }
+
     suspend fun guardarConfig(clave: String, valor: String) =
         db.config().guardar(listOf(ConfigValor(clave, valor, ahora(), pendiente = true)))
 

@@ -223,10 +223,19 @@ sleep 2
 abrir
 cerrar_avisos
 captura 30-panel-normal
+# La mascota: su detalle al tocarla
+if tocar_texto "· Nivel"; then
+  sleep 2
+  sigue_viva "mascota"
+  captura 36-mascota-detalle
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+fi
 ir movimientos 31-movimientos-normal
 ir analisis 32-analisis-normal
 ir plan 33-plan-normal
 ir ajustes 34-ajustes-normal
+ir chat 35-chat-normal
 adb shell wm size reset
 adb shell wm density reset
 sleep 2

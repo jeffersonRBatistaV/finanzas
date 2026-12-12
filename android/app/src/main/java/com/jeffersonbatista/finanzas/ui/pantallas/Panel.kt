@@ -79,6 +79,7 @@ fun PantallaPanel(vm: AppViewModel, ir: (String) -> Unit, padding: PaddingValues
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 88.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        item { com.jeffersonbatista.finanzas.ui.mascota.TarjetaMascota(vm) }
         item { TarjetaPrincipal(resumen, limite?.takeIf { it.activo && resumen.quincena.contiene(hoy) }, compromisos, estado) }
         if (resumen.sinCategoria > 0) {
             item {

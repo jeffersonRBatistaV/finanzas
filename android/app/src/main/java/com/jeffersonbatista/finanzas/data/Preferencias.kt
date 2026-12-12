@@ -71,6 +71,11 @@ class Preferencias(context: Context) {
         sp.edit().putStringSet("alertas_vistas", (vigentes + claves.map { "$hoy|$it" }).toSet()).apply()
     }
 
+    /** Cuántos eventos de la mascota ya viste, para mostrar solo lo nuevo al abrir. */
+    var mascotaVistos: Int
+        get() = sp.getInt("mascota_vistos", 0)
+        set(v) = sp.edit().putInt("mascota_vistos", v).apply()
+
     var aporteAutomaticoApagado: Boolean
         get() = sp.getBoolean("aporte_automatico_apagado", false)
         set(v) = sp.edit().putBoolean("aporte_automatico_apagado", v).apply()

@@ -94,6 +94,7 @@ private val DESTINOS = listOf(
     Destino("panel", "Panel"),
     Destino("movimientos", "Movimientos"),
     Destino("plan", "Metas"),
+    Destino("chat", "Chat"),
     Destino("ajustes", "Ajustes"),
 )
 
@@ -294,6 +295,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                 composable("movimientos") { PantallaMovimientos(vm, padding) }
                 composable("analisis") { PantallaAnalisis(vm, padding) }
                 composable("plan") { PantallaPlan(vm, padding) }
+                composable("chat") { com.jeffersonbatista.finanzas.ui.pantallas.PantallaChat(vm, padding) }
                 composable("ajustes") { PantallaAjustes(vm, padding, pedirPermisoNotif) }
             }
         }
@@ -324,7 +326,7 @@ private fun BarraInferior(activa: String, modifier: Modifier, ir: (String) -> Un
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        d.nombre, maxLines = 1, softWrap = false, fontSize = 13.sp,
+                        d.nombre, maxLines = 1, softWrap = false, fontSize = 12.sp, letterSpacing = (-0.2).sp,
                         fontWeight = if (es) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (es) Tinta else TintaSuave,
                     )

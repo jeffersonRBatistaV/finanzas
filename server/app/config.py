@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     ia_url: str = "https://api.deepseek.com/v1"
     ia_modelo: str = "deepseek-chat"
     ia_max_llamadas_dia: int = 40
+    # Chat de la app: mensajes tuyos al día y llamadas totales (cada herramienta es otra llamada)
+    ia_chat_mensajes_dia: int = 50
+    ia_chat_llamadas_dia: int = 400
 
     apk_dir: str = "data/apk"
     subida_token_sha256: str = ""

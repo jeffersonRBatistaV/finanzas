@@ -5,6 +5,20 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.jeffersonbatista.finanzas.FinanzasApp
+import com.jeffersonbatista.finanzas.chat.AccionPropuesta
+import com.jeffersonbatista.finanzas.chat.Acciones
+import com.jeffersonbatista.finanzas.chat.Asistente
+import com.jeffersonbatista.finanzas.chat.Conversacion
+import com.jeffersonbatista.finanzas.chat.EstadoPropuesta
+import com.jeffersonbatista.finanzas.chat.MensajeChat
+import com.jeffersonbatista.finanzas.chat.Revision
+import com.jeffersonbatista.finanzas.chat.argumentos
+import com.jeffersonbatista.finanzas.chat.bool
+import com.jeffersonbatista.finanzas.chat.entero
+import com.jeffersonbatista.finanzas.chat.lista
+import com.jeffersonbatista.finanzas.chat.pesos
+import com.jeffersonbatista.finanzas.chat.respuestaDe
+import com.jeffersonbatista.finanzas.chat.texto
 import com.jeffersonbatista.finanzas.data.local.Categoria
 import com.jeffersonbatista.finanzas.data.local.Transaccion
 import com.jeffersonbatista.finanzas.dominio.AlertaInicio
@@ -13,6 +27,8 @@ import com.jeffersonbatista.finanzas.dominio.Analisis
 import com.jeffersonbatista.finanzas.dominio.Compromiso
 import com.jeffersonbatista.finanzas.dominio.Compromisos
 import com.jeffersonbatista.finanzas.dominio.EstadoLimite
+import com.jeffersonbatista.finanzas.dominio.EstadoMascota
+import com.jeffersonbatista.finanzas.dominio.Mascota
 import com.jeffersonbatista.finanzas.dominio.Foto
 import com.jeffersonbatista.finanzas.dominio.PagoFijo
 import com.jeffersonbatista.finanzas.dominio.Privacidad
@@ -125,6 +141,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val limite: StateFlow<EstadoLimite?> = combine(foto, _hoy) { f, hoy -> f.limite(hoy) }.estado(null)
 
     val consejos: StateFlow<List<Consejo>> = combine(foto, _hoy) { f, hoy -> Consejos.todos(f, hoy) }.estado(emptyList())
+
+    /** La mascota, o null si aún no nació (nace al abrir el Panel). */
+    val mascota: StateFlow<EstadoMascota?> = combine(foto, _hoy) { f, hoy ->
+        Mascota.nacimiento(f.config)?.let { Mascota.calcular(f, it, hoy, f.config[Mascota.CLAVE_NOMBRE].orEmpty()) }
+    }.estado(null)
+
+    fun nacerMascota() = viewModelScope.launch { repo.nacerMascota(LocalDate.now()) }
+
+    fun nombrarMascota(nombre: String) = guardarConfig(Mascota.CLAVE_NOMBRE, nombre.trim())
 
     /** Lo apartado en la quincena actual: ahorro, tarjeta, pagos fijos y suscripciones. */
     val compromisos: StateFlow<List<Compromiso>> = combine(foto, _hoy) { f, hoy -> f.compromisos(hoy) }.estado(emptyList())
@@ -268,9 +293,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun anotar(tipo: String, monto: Long, fecha: LocalDate, comercio: String, categoriaId: String?, nota: String) =
+    fun anotar(tipo: String, monto: Long, fecha: LocalDate, comercio: String, categoriaId: String?, nota: String, moneda: String = "DOP") =
         viewModelScope.launch {
-            val r = repo.anotar(tipo, monto, fecha, comercio, categoriaId, nota)
+            val r = repo.anotar(tipo, monto, fecha, comercio, categoriaId, nota, moneda = moneda)
             app.alertas.revisarNuevas()
             if (r.duplicado) _mensaje.value = "Parece el mismo gasto que uno ya registrado: no se cuenta dos veces."
             cambioLocal()
@@ -354,6 +379,190 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun aportarAhorro(monto: Long, fecha: LocalDate, metaId: String = com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) = viewModelScope.launch {
         repo.aportarAhorro(monto, fecha, metaId = metaId); cambioLocal()
+    }
+
+    // ---------- Chat con IA ----------
+
+    private val archivoChat = java.io.File(app.filesDir, "chat.json")
+    private val _chat = MutableStateFlow<List<MensajeChat>>(emptyList())
+    val chat: StateFlow<List<MensajeChat>> = _chat.asStateFlow()
+    private val _pensando = MutableStateFlow(false)
+    val pensando: StateFlow<Boolean> = _pensando.asStateFlow()
+    private val _restantes = MutableStateFlow<Int?>(null)
+    /** Mensajes de chat que quedan hoy (null si aún no se sabe). */
+    val restantes: StateFlow<Int?> = _restantes.asStateFlow()
+    private val asistente = Asistente { mensajes, herramientas, nuevo ->
+        val (m, quedan) = com.jeffersonbatista.finanzas.data.remote.Api({ prefs.servidor }, { prefs.token }).chat(mensajes, herramientas, nuevo)
+        respuestaDe(m) to quedan
+    }
+
+    init {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            if (archivoChat.exists()) _chat.value = Conversacion.leer(archivoChat.readText())
+        }
+    }
+
+    private fun guardarChat(l: List<MensajeChat>) {
+        _chat.value = l
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { archivoChat.writeText(Conversacion.escribir(l)) }
+    }
+
+    fun nuevaConversacion() = guardarChat(emptyList())
+
+    fun enviarChat(texto: String) {
+        val limpio = texto.trim()
+        if (limpio.isEmpty() || _pensando.value) return
+        if (!prefs.configurado) {
+            _mensaje.value = "Configura el servidor y el token en Ajustes para usar el chat."
+            return
+        }
+        // Una tarjeta sin responder se da por cancelada al seguir conversando
+        val previo = _chat.value.map { m ->
+            val p = m.propuesta
+            if (p != null && p.estado == EstadoPropuesta.PENDIENTE) m.copy(propuesta = p.copy(estado = EstadoPropuesta.CANCELADA)) else m
+        }
+        val cancelada = previo.size == _chat.value.size && previo != _chat.value
+        val con = previo + listOfNotNull(
+            if (cancelada) MensajeChat("nota", "El usuario no confirmó la propuesta anterior: no se hizo nada.") else null,
+            MensajeChat("user", limpio),
+        )
+        guardarChat(con)
+        _pensando.value = true
+        viewModelScope.launch {
+            try {
+                val (nuevos, quedan) = asistente.responder(con, { repo.foto() }, LocalDate.now())
+                if (quedan >= 0) _restantes.value = quedan
+                guardarChat(_chat.value + nuevos)
+            } catch (e: Exception) {
+                guardarChat(_chat.value + MensajeChat("assistant", "No pude responder: ${e.message}", error = true))
+            } finally {
+                _pensando.value = false
+            }
+        }
+    }
+
+    /** Hace las acciones marcadas de la tarjeta en [indice] y le cuenta a la IA qué pasó. */
+    fun confirmarPropuesta(indice: Int, marcadas: List<Boolean>, hacer: Boolean) {
+        val m = _chat.value.getOrNull(indice) ?: return
+        val p = m.propuesta?.takeIf { it.estado == EstadoPropuesta.PENDIENTE } ?: return
+        viewModelScope.launch {
+            val hoy = LocalDate.now()
+            val acciones = p.acciones.mapIndexed { i, a ->
+                val marcada = hacer && marcadas.getOrElse(i) { true }
+                if (!marcada) return@mapIndexed a.copy(marcada = false)
+                // Se revisa otra vez: los datos pudieron cambiar desde que se propuso
+                val f = repo.foto()
+                when (val r = Acciones.revisar(a.nombre, argumentos(a.argumentos), f, hoy)) {
+                    is Revision.Invalida -> a.copy(error = r.motivo)
+                    is Revision.Valida -> try {
+                        ejecutarAccion(a, f, hoy)
+                        a
+                    } catch (e: Exception) {
+                        a.copy(error = e.message ?: "error")
+                    }
+                }
+            }
+            val estado = if (hacer) EstadoPropuesta.HECHA else EstadoPropuesta.CANCELADA
+            val nota = if (!hacer) "El usuario canceló la propuesta: no se hizo nada." else buildString {
+                append("El usuario confirmó. ")
+                acciones.forEach { a ->
+                    append(
+                        when {
+                            !a.marcada -> "No quiso: ${a.descripcion}. "
+                            a.error != null -> "Falló (${a.error}): ${a.descripcion}. "
+                            else -> "Hecho: ${a.descripcion}. "
+                        },
+                    )
+                }
+            }
+            val lista = _chat.value.toMutableList()
+            lista[indice] = m.copy(propuesta = p.copy(acciones = acciones, estado = estado))
+            guardarChat(lista + MensajeChat("nota", nota))
+            cambioLocal()
+        }
+    }
+
+    private suspend fun ejecutarAccion(a: AccionPropuesta, f: Foto, hoy: LocalDate) {
+        val x = argumentos(a.argumentos)
+        fun mov() = f.transacciones.first { it.id == x.texto("id") }
+        fun cat(id: String?) = f.categorias.first { it.id == id }
+        fun fecha() = x.texto("fecha")?.let { LocalDate.parse(it) }
+        when (a.nombre) {
+            "anotar_movimiento" -> anotar(
+                x.texto("tipo")!!, x.pesos("monto")!!, fecha() ?: hoy, x.texto("comercio")!!,
+                x.texto("categoria_id"), x.texto("nota").orEmpty(), if (x.texto("moneda") == "USD") "USD" else "DOP",
+            ).join()
+            "corregir_movimiento" -> {
+                val t = mov()
+                val catId = x.texto("categoria_id")
+                val nota = x.texto("nota")
+                if (t.fuente != "manual") {
+                    if (catId != null) repo.cambiarCategoria(t.copy(nota = nota ?: t.nota), catId)
+                    else if (nota != null) repo.editar(t.copy(nota = nota))
+                } else {
+                    corregir(
+                        t, x.texto("tipo") ?: t.tipo, x.pesos("monto") ?: t.montoCentavos, fecha() ?: LocalDate.parse(t.fecha),
+                        x.texto("comercio") ?: t.comercio, catId ?: t.categoriaId, nota ?: t.nota,
+                    ).join()
+                }
+            }
+            "cambiar_categoria" -> repo.cambiarCategoria(mov(), x.texto("categoria_id")!!)
+            "dividir_movimiento" -> repo.editar(
+                mov().let { t ->
+                    t.copy(partes = Calculos.escribirPartes(x.lista("partes").map { com.jeffersonbatista.finanzas.data.local.Parte(it.texto("categoria_id")!!, it.pesos("monto")!!) }))
+                },
+            )
+            "borrar_movimiento" -> repo.borrar(mov())
+            "restaurar_movimiento" -> repo.restaurar(mov())
+            "crear_categoria" -> crearCategoria(
+                x.texto("nombre")!!, x.pesos("tope")?.takeIf { it > 0 },
+                x.texto("comercios")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
+            ).join()
+            "editar_categoria" -> {
+                val c = cat(x.texto("id"))
+                val tope = x.pesos("tope")
+                repo.guardarCategoria(c.copy(nombre = x.texto("nombre") ?: c.nombre, topeCentavos = if (tope == null) c.topeCentavos else tope.takeIf { it > 0 }))
+            }
+            "borrar_categoria" -> repo.borrarCategoria(cat(x.texto("id")))
+            "guardar_pago_fijo" -> {
+                val previo = f.pagos.firstOrNull { it.id == x.texto("id") }
+                repo.guardarPagoFijo(
+                    PagoFijo(
+                        previo?.id ?: java.util.UUID.randomUUID().toString().take(8), x.texto("nombre")!!, x.pesos("monto")!!, x.entero("dia")!!,
+                        x.texto("comercio") ?: previo?.comercio.orEmpty(),
+                    ),
+                )
+            }
+            "quitar_pago_fijo" -> repo.guardarPagoFijo(f.pagos.first { it.id == x.texto("id") }.copy(activo = false))
+            "guardar_meta" -> {
+                val previa = f.metas.firstOrNull { it.id == x.texto("id") }
+                guardarMeta(previa?.id, x.texto("nombre")!!, x.pesos("meta")!!, x.pesos("aporte_mensual")!!, previa?.orden ?: f.metas.size).join()
+            }
+            "borrar_meta" -> repo.guardarMeta(f.metas.first { it.id == x.texto("id") }.copy(borrado = true))
+            "aportar_ahorro" -> repo.aportarAhorro(
+                x.pesos("monto")!!, fecha() ?: hoy, metaId = x.texto("meta_id") ?: com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA,
+            )
+            "responder_compromiso" -> {
+                val q = Quincena.de(hoy)
+                val c = (f.compromisos(hoy, q) + f.compromisos(hoy, q.anterior())).first { it.clave == x.texto("clave") }
+                val previa = Compromisos.leerRespuesta(f.config, c.clave)
+                when (x.texto("respuesta")) {
+                    "hecho" -> repo.cumplir(c, hoy)
+                    "posponer" -> repo.responder(c.clave, previa.copy(pospuesto = previa.pospuesto + 1, preguntado = hoy.toString()))
+                    "no_pude" -> repo.responder(c.clave, previa.copy(razon = x.texto("razon")!!))
+                }
+            }
+            "cerrar_quincena" -> {
+                val c = Cierres.pendiente(f, hoy)!!
+                if (x.texto("respuesta") == "mover") repo.cerrarQuincena(c, hoy)
+                else repo.responder(c.clave, Compromisos.leerRespuesta(f.config, c.clave).copy(razon = Cierres.CERRADO))
+            }
+            "cambiar_presupuesto" -> repo.guardarConfig(x.texto("clave")!!, x.texto("valor")!!.replace(",", ""))
+            "ocultar_montos" -> if (Privacidad.oculto != (x.bool("ocultar") == true)) alternarPrivacidad()
+            "sincronizar" -> sincronizarAhora().join()
+            "nombrar_mascota" -> repo.guardarConfig(Mascota.CLAVE_NOMBRE, x.texto("nombre")!!.take(Acciones.MAX_NOMBRE_MASCOTA))
+            else -> error("Acción desconocida")
+        }
     }
 
     val actualizador = app.actualizador

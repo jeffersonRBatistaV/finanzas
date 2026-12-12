@@ -98,6 +98,37 @@ class Api(private val base: () -> String, private val token: () -> String) {
         return JSON.decodeFromString(ejecutar(peticion("/sync").post(cuerpo.toRequestBody(tipoJson)).build()))
     }
 
+    /**
+     * Reenvía la conversación a la IA por el servidor (ahí está la clave y el tope diario).
+     * Devuelve el mensaje de la IA (texto y/o llamadas a herramientas) y cuántos mensajes quedan hoy.
+     */
+    suspend fun chat(mensajes: kotlinx.serialization.json.JsonArray, herramientas: List<JsonObject>, nuevo: Boolean): Pair<JsonObject, Int> =
+        withContext(Dispatchers.IO) {
+            val cuerpo = kotlinx.serialization.json.buildJsonObject {
+                put("mensajes", mensajes)
+                put("herramientas", kotlinx.serialization.json.JsonArray(herramientas))
+                put("nuevo", kotlinx.serialization.json.JsonPrimitive(nuevo))
+            }.toString()
+            val lento = http.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
+            lento.newCall(peticion("/ia/chat").post(cuerpo.toRequestBody(tipoJson)).build()).execute().use { r ->
+                val txt = r.body?.string().orEmpty()
+                if (!r.isSuccessful) {
+                    val detalle = runCatching { JSON.parseToJsonElement(txt).jsonObject["detail"]?.toString()?.trim('"') }.getOrNull()
+                    throw ErrorApi(
+                        when (r.code) {
+                            401 -> "Token inválido"
+                            else -> detalle ?: "Error ${r.code} del servidor"
+                        },
+                        r.code,
+                    )
+                }
+                val o = JSON.parseToJsonElement(txt).jsonObject
+                val mensaje = o["mensaje"]?.jsonObject ?: throw ErrorApi("Respuesta vacía de la IA")
+                val restantes = o["restantes"]?.toString()?.toIntOrNull() ?: 0
+                mensaje to restantes
+            }
+        }
+
     suspend fun usoIa(): UsoIa = JSON.decodeFromString(ejecutar(peticion("/ia").get().build()))
 
     /** Última versión publicada en el servidor, o null si aún no hay ninguna. */

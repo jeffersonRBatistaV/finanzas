@@ -1,0 +1,202 @@
+package com.jeffersonbatista.finanzas.ui.pantallas
+
+import android.app.Activity
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jeffersonbatista.finanzas.chat.EstadoPropuesta
+import com.jeffersonbatista.finanzas.chat.MensajeChat
+import com.jeffersonbatista.finanzas.ui.AppViewModel
+import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
+import com.jeffersonbatista.finanzas.ui.tema.Tinta
+import com.jeffersonbatista.finanzas.ui.tema.vidrio
+
+private val SUGERENCIAS = listOf(
+    "¿Cuánto puedo gastar hoy?",
+    "¿En qué he gastado más esta quincena?",
+    "¿Cómo voy con mis metas?",
+    "Anota 500 de gasolina",
+)
+
+@Composable
+fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
+    val mensajes by vm.chat.collectAsStateWithLifecycle()
+    val pensando by vm.pensando.collectAsStateWithLifecycle()
+    val restantes by vm.restantes.collectAsStateWithLifecycle()
+    var texto by rememberSaveable { mutableStateOf("") }
+    val visibles = mensajes.withIndex().filter { it.value.visible }
+    val lista = rememberLazyListState()
+    LaunchedEffect(visibles.size, pensando) { if (visibles.isNotEmpty()) lista.animateScrollToItem(visibles.size + if (pensando) 1 else 0) }
+
+    val dictado = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        if (r.resultCode == Activity.RESULT_OK) {
+            r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { dicho ->
+                texto = if (texto.isBlank()) dicho else "$texto $dicho"
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                restantes?.let { "Te quedan $it mensajes hoy" } ?: "Pregúntame lo que sea de tus finanzas",
+                Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (mensajes.isNotEmpty()) TextButton(onClick = { vm.nuevaConversacion() }, enabled = !pensando) { Text("Nueva conversación") }
+        }
+        LazyColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            state = lista,
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (visibles.isEmpty()) {
+                item {
+                    Column(Modifier.fillMaxWidth().vidrio().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Hola. Conozco tus movimientos, topes, metas y pagos.", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            "Puedo responder preguntas y hacer cambios por ti, como anotar un gasto o crear una meta. Antes de cambiar algo te pido que lo confirmes.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        SUGERENCIAS.forEach { s -> SuggestionChip(onClick = { vm.enviarChat(s) }, label = { Text(s) }) }
+                    }
+                }
+            }
+            items(visibles, key = { it.index }) { (i, m) ->
+                when {
+                    m.rol == "user" -> Burbuja(m.texto, propia = true)
+                    m.error -> Text(m.texto, color = ColoresNivel.excedido, style = MaterialTheme.typography.bodyMedium)
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (m.texto.isNotBlank()) Burbuja(m.texto, propia = false)
+                        m.propuesta?.let { TarjetaPropuesta(m) { marcadas, hacer -> vm.confirmarPropuesta(i, marcadas, hacer) } }
+                    }
+                }
+            }
+            if (pensando) item { Text("Pensando…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            OutlinedTextField(
+                texto, { texto = it }, Modifier.weight(1f).testTag("chat-texto"),
+                placeholder = { Text("Escribe o dicta…") }, maxLines = 4, shape = RoundedCornerShape(20.dp),
+            )
+            IconButton(onClick = {
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-DO")
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Dime qué necesitas")
+                runCatching { dictado.launch(intent) }
+            }) { Icon(Icons.Filled.Mic, "Dictar") }
+            IconButton(onClick = { vm.enviarChat(texto); texto = "" }, enabled = texto.isNotBlank() && !pensando) {
+                Icon(Icons.AutoMirrored.Filled.Send, "Enviar")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Burbuja(texto: String, propia: Boolean) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = if (propia) Alignment.CenterEnd else Alignment.CenterStart) {
+        val forma = RoundedCornerShape(18.dp)
+        val base = Modifier.widthIn(max = 320.dp)
+        Text(
+            texto,
+            if (propia) base.background(Tinta, forma).padding(horizontal = 14.dp, vertical = 10.dp)
+            else base.vidrio(18.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+            color = if (propia) Color(0xFFF4F6F2) else MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyLarge,
+        )
+    }
+}
+
+/** Los cambios que propone el chat: se marcan o desmarcan y nada se hace sin "Hacer". */
+@Composable
+private fun TarjetaPropuesta(m: MensajeChat, responder: (List<Boolean>, Boolean) -> Unit) {
+    val p = m.propuesta ?: return
+    val pendiente = p.estado == EstadoPropuesta.PENDIENTE
+    val marcadas = remember(m.fecha) { mutableStateListOf<Boolean>().apply { addAll(p.acciones.map { it.marcada }) } }
+    Column(Modifier.fillMaxWidth().vidrio().padding(14.dp).testTag("propuesta"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(
+            when (p.estado) {
+                EstadoPropuesta.PENDIENTE -> if (p.acciones.size == 1) "¿Lo hago?" else "¿Hago estos cambios?"
+                EstadoPropuesta.HECHA -> "Hecho"
+                EstadoPropuesta.CANCELADA -> "Cancelado"
+            },
+            style = MaterialTheme.typography.titleSmall,
+        )
+        p.acciones.forEachIndexed { i, a ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (pendiente && p.acciones.size > 1) {
+                    Checkbox(marcadas[i], { marcadas[i] = it })
+                } else if (!pendiente) {
+                    val (marca, color) = when {
+                        p.estado == EstadoPropuesta.CANCELADA || !a.marcada -> "—" to MaterialTheme.colorScheme.onSurfaceVariant
+                        a.error != null -> "✗" to ColoresNivel.excedido
+                        else -> "✓" to ColoresNivel.ok
+                    }
+                    Text(marca, Modifier.padding(end = 8.dp), color = color)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(a.descripcion, style = MaterialTheme.typography.bodyMedium)
+                    a.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = ColoresNivel.excedido) }
+                }
+            }
+        }
+        if (pendiente) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val cuantas = marcadas.count { it }
+                Button(onClick = { responder(marcadas.toList(), true) }, enabled = cuantas > 0) {
+                    Text(if (p.acciones.size == 1) "Hacer" else if (cuantas == p.acciones.size) "Hacer todo" else "Hacer $cuantas")
+                }
+                OutlinedButton(onClick = { responder(marcadas.toList(), false) }) { Text("Cancelar") }
+            }
+        }
+    }
+}

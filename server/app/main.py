@@ -9,7 +9,7 @@ from datetime import date
 from fastapi import Depends, FastAPI
 
 from app import __version__
-from app.api import actualizacion, catalogo, sync, transacciones
+from app.api import actualizacion, catalogo, chat, sync, transacciones
 from app.api.deps import cerrar_conexiones, get_db, hoy
 from app.auth import requerir_token
 from app.dominio.resumen import resumen
@@ -27,6 +27,7 @@ protegido = [Depends(requerir_token)]
 app.include_router(transacciones.router, dependencies=protegido)
 app.include_router(catalogo.router, dependencies=protegido)
 app.include_router(sync.router, dependencies=protegido)
+app.include_router(chat.router, dependencies=protegido)
 app.include_router(actualizacion.publico, dependencies=protegido)
 app.include_router(actualizacion.subida)
 
@@ -48,6 +49,7 @@ def uso_ia(con: sqlite3.Connection = Depends(get_db)) -> dict:
     return {
         "activa": ia.disponible(get_settings()),
         "llamadas_hoy": ia.llamadas_hoy(con),
+        "chat_hoy": ia.chat_hoy(con, "chat"),
         "llamadas_mes": mes[0],
         "tokens_entrada_mes": mes[1],
         "tokens_salida_mes": mes[2],

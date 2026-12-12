@@ -45,28 +45,28 @@ def disponible(s: Settings) -> bool:
 
 
 def llamadas_hoy(con: sqlite3.Connection) -> int:
+    """Llamadas del lector hoy (el chat de la app lleva su propia cuenta)."""
     return con.execute(
-        "SELECT COUNT(*) FROM uso_ia WHERE date(creado / 1000, 'unixepoch') = date('now')"
+        "SELECT COUNT(*) FROM uso_ia WHERE date(creado / 1000, 'unixepoch') = date('now') AND uso NOT LIKE 'chat%'"
     ).fetchone()[0]
 
 
-def _chat(con: sqlite3.Connection, s: Settings, uso: str, sistema: str, usuario: str, max_tokens: int) -> dict:
-    if llamadas_hoy(con) >= s.ia_max_llamadas_dia:
-        raise ErrorIA("Tope diario de llamadas a la IA alcanzado")
-    cuerpo = {
-        "model": s.ia_modelo,
-        "temperature": 0,
-        "max_tokens": max_tokens,
-        "response_format": {"type": "json_object"},
-        "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": usuario}],
-    }
+def chat_hoy(con: sqlite3.Connection, uso: str = "chat%") -> int:
+    """Llamadas del chat hoy: 'chat' cuenta tus mensajes; 'chat%' todas, herramientas incluidas."""
+    return con.execute(
+        "SELECT COUNT(*) FROM uso_ia WHERE date(creado / 1000, 'unixepoch') = date('now') AND uso LIKE ?", (uso,)
+    ).fetchone()[0]
+
+
+def _post(con: sqlite3.Connection, s: Settings, uso: str, cuerpo: dict) -> dict:
+    """Llama a /chat/completions y anota los tokens en uso_ia."""
     req = urllib.request.Request(
         s.ia_url.rstrip("/") + "/chat/completions",
         data=json.dumps(cuerpo).encode(),
         headers={"Authorization": f"Bearer {s.ia_api_key.strip()}", "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(req, timeout=60) as r:
+        with urllib.request.urlopen(req, timeout=90) as r:
             datos = json.loads(r.read())
     except Exception as e:  # red, 4xx/5xx
         raise ErrorIA(f"La IA no respondió: {e}") from e
@@ -75,6 +75,19 @@ def _chat(con: sqlite3.Connection, s: Settings, uso: str, sistema: str, usuario:
         "INSERT INTO uso_ia (creado, uso, tokens_entrada, tokens_salida) VALUES (?,?,?,?)",
         (ahora_ms(), uso, int(u.get("prompt_tokens", 0)), int(u.get("completion_tokens", 0))),
     )
+    return datos
+
+
+def _chat(con: sqlite3.Connection, s: Settings, uso: str, sistema: str, usuario: str, max_tokens: int) -> dict:
+    if llamadas_hoy(con) >= s.ia_max_llamadas_dia:
+        raise ErrorIA("Tope diario de llamadas a la IA alcanzado")
+    datos = _post(con, s, uso, {
+        "model": s.ia_modelo,
+        "temperature": 0,
+        "max_tokens": max_tokens,
+        "response_format": {"type": "json_object"},
+        "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": usuario}],
+    })
     try:
         return json.loads(datos["choices"][0]["message"]["content"])
     except (KeyError, IndexError, ValueError) as e:
