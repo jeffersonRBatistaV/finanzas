@@ -182,6 +182,11 @@ cerrar_avisos() {
   for _ in 1 2 3 4; do
     if ver_texto "Todavía no"; then tocar_texto "Todavía no"
     elif ver_texto "Entendido"; then tocar_texto "Entendido"
+    elif ver_texto "se va a llamar"; then
+      # Al cumplir el ahorro, el huevo de la mascota eclosiona y pide nombre
+      captura 37-eclosion
+      tocar_texto "Nombre" && sleep 1 && adb shell input text Ceniza && sleep 1
+      tocar_texto "Listo"
     else break; fi
     sleep 2
   done
@@ -229,7 +234,7 @@ abrir
 cerrar_avisos
 captura 30-panel-normal
 # La mascota: su detalle al tocarla
-if tocar_texto "· Nivel"; then
+if tocar_texto "Nivel "; then
   sleep 2
   sigue_viva "mascota"
   captura 36-mascota-detalle
