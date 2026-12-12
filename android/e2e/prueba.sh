@@ -14,7 +14,9 @@ captura() { adb exec-out screencap -p > "$OUT/$1.png"; }
 
 # "x y" del centro del primer elemento que contiene el texto
 coords_de() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null
+  adb shell rm -f /sdcard/ui.xml
+  salida=$(adb shell uiautomator dump /sdcard/ui.xml 2>&1)
+  case "$salida" in *ERROR*) echo "uiautomator: $salida" >&2 ;; esac
   adb pull /sdcard/ui.xml "$OUT/ui.xml" >/dev/null
   python3 - "$OUT/ui.xml" "$1" <<'PY'
 import re, sys

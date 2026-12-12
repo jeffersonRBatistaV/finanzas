@@ -131,11 +131,14 @@ private fun BarraHambre(hambre: Int, animo: Animo) {
 @Composable
 fun DragonPixel(m: EstadoMascota, comiendo: Boolean, modifier: Modifier = Modifier) {
     var tick by remember { mutableIntStateOf(0) }
+    // Se anima un rato al aparecer o al comer y luego queda quieto: así no gasta batería
+    // ni impide que la pantalla quede en reposo
     LaunchedEffect(comiendo) {
-        while (true) {
+        repeat(if (comiendo) 16 else 12) {
             delay(if (comiendo) 220 else 450)
             tick++
         }
+        tick = 2
     }
     val sprite = Sprites.de(m.etapa)
     val huevo = m.etapa == Etapa.HUEVO

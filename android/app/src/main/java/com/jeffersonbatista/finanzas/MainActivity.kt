@@ -326,7 +326,7 @@ private fun BarraInferior(activa: String, modifier: Modifier, ir: (String) -> Un
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        d.nombre, maxLines = 1, softWrap = false, fontSize = 12.sp, letterSpacing = (-0.2).sp,
+                        d.nombre, maxLines = 1, softWrap = false, fontSize = 11.sp, letterSpacing = (-0.3).sp,
                         fontWeight = if (es) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (es) Tinta else TintaSuave,
                     )
