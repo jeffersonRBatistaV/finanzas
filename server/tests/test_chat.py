@@ -1,11 +1,11 @@
 import pytest
+from fastapi.testclient import TestClient
 
 from app import ia
 from app.api import deps
 from app.auth import hash_token
 from app.config import Settings, get_settings
 from app.main import app
-from fastapi.testclient import TestClient
 
 TOKEN = "token-de-prueba"
 
