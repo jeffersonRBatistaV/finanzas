@@ -105,7 +105,10 @@ bajar_hasta() {
     adb shell input swipe $((ANCHO / 2)) $((ALTO * 3 / 5)) $((ANCHO / 2)) $((ALTO * 2 / 5)) 400
     sleep 1
   done
-  echo "No llegué a '$1'"; return 1
+  echo "No llegué a '$1'. En pantalla:"
+  grep -o 'text="[^"]*"' "$OUT/ui.xml" | sort -u | head -60
+  captura "fallo-bajar" || true
+  return 1
 }
 abrir() {
   adb shell am force-stop $PKG
