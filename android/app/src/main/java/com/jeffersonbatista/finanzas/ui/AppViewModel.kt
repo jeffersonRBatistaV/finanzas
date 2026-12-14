@@ -33,6 +33,8 @@ import com.jeffersonbatista.finanzas.dominio.Foto
 import com.jeffersonbatista.finanzas.dominio.PagoFijo
 import com.jeffersonbatista.finanzas.dominio.Privacidad
 import com.jeffersonbatista.finanzas.dominio.RespuestaCompromiso
+import com.jeffersonbatista.finanzas.notif.Aviso
+import com.jeffersonbatista.finanzas.notif.Bandeja
 import com.jeffersonbatista.finanzas.notif.Recordatorios
 import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.CambioCategoria
@@ -172,16 +174,45 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return@combine ModalInicio.FinQuincena(cierre, Compromisos.leerRespuesta(f.config, cierre.clave).pospuesto)
         }
         val vistas = prefs.alertasVistas()
+        alertasDe(f, hoy, estadoSync)
+            .filter { it.clave !in vistas }
+            .takeIf { it.isNotEmpty() }
+            ?.let { ModalInicio.Alertas(it) }
+    }.estado(null)
+
+    private fun alertasDe(f: Foto, hoy: LocalDate, estadoSync: String): List<AlertaInicio> {
         // Con ingresos puestos, los pagos de hoy ya se preguntan: no hace falta recordarlos además
         val recordatorios = Recordatorios.paraAviso(hoy, Recordatorios.lista(f.pagos))
             .filter { (fecha, r) -> !f.hayIngresos || fecha != hoy || listOf("Cobro", "Revisión", "Preparar").any { r.titulo.startsWith(it) } }
             .map { (fecha, r) -> Triple(fecha, r.titulo, r.texto) }
         val sincroniza = !prefs.configurado || estadoSync.startsWith("Sincronizado")
-        AlertasInicio.detectar(f, hoy, System.currentTimeMillis(), prefs.ultimaSync.takeIf { !sincroniza }, recordatorios)
-            .filter { it.clave !in vistas }
-            .takeIf { it.isNotEmpty() }
-            ?.let { ModalInicio.Alertas(it) }
-    }.estado(null)
+        return AlertasInicio.detectar(f, hoy, System.currentTimeMillis(), prefs.ultimaSync.takeIf { !sincroniza }, recordatorios)
+    }
+
+    // ---------- Campanita: alertas vigentes + historial de notificaciones ----------
+
+    /** Lo que pasa ahora, aunque ya lo hayas visto al abrir. */
+    val alertasVigentes: StateFlow<List<AlertaInicio>> =
+        combine(foto, _hoy, prefs.estadoSync) { f, hoy, e -> alertasDe(f, hoy, e) }.estado(emptyList())
+
+    /** Notificaciones mandadas (últimos 30 días), más nuevas primero. */
+    val avisos: StateFlow<List<Aviso>?> = Bandeja.avisos(app)
+    private val _bandejaVista = MutableStateFlow(prefs.bandejaVista)
+
+    val noLeidas: StateFlow<Int> = combine(avisos, _bandejaVista, alertasVigentes, _alertasCerradas) { a, vista, vigentes, _ ->
+        val vistas = prefs.alertasVistas()
+        (a?.count { it.ms > vista } ?: 0) + vigentes.count { it.clave !in vistas }
+    }.estado(0)
+
+    /** Al abrir la campanita: todo queda leído (y las alertas ya no salen al abrir la app). */
+    fun bandejaVista() {
+        val ahora = System.currentTimeMillis()
+        prefs.bandejaVista = ahora
+        _bandejaVista.value = ahora
+        alertasVigentes.value.takeIf { it.isNotEmpty() }?.let { alertasVistas(it) }
+    }
+
+    fun borrarHistorial() = Bandeja.borrarTodo(app)
 
     /** Cada vez que la app pasa a primer plano. */
     fun alAbrir() {

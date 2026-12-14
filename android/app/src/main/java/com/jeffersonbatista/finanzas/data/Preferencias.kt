@@ -85,6 +85,11 @@ class Preferencias(context: Context) {
         get() = sp.getStringSet("pagos_fijos", null)?.mapNotNull { PagosFijos.leer(it) } ?: PagosFijos.desde(emptyMap())
         set(v) = sp.edit().putStringSet("pagos_fijos", v.map { PagosFijos.escribir(it) }.toSet()).apply()
 
+    /** Hasta cuándo (ms) ya viste la campanita: lo posterior cuenta como no leído. */
+    var bandejaVista: Long
+        get() = sp.getLong("bandeja_vista", 0)
+        set(v) = sp.edit().putLong("bandeja_vista", v).apply()
+
     var bienvenidaVista: Boolean
         get() = sp.getBoolean("bienvenida_vista", false)
         set(v) = sp.edit().putBoolean("bienvenida_vista", v).apply()

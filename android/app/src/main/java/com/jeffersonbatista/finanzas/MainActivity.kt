@@ -209,6 +209,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
     val cats by vm.categorias.collectAsStateWithLifecycle()
     val limite by vm.limite.collectAsStateWithLifecycle()
     var registrando by rememberSaveable { mutableStateOf(false) }
+    var viendoNotificaciones by rememberSaveable { mutableStateOf(false) }
 
     fun ir(destino: String) = nav.navigate(destino) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -266,6 +267,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                     }
                 },
                 actions = {
+                    com.jeffersonbatista.finanzas.ui.pantallas.BotonNotificaciones(vm) { viendoNotificaciones = true }
                     val oculto = com.jeffersonbatista.finanzas.dominio.Privacidad.oculto
                     IconButton(onClick = { vm.alternarPrivacidad() }) {
                         Icon(if (oculto) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (oculto) "Mostrar montos" else "Ocultar montos")
@@ -302,8 +304,14 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
     }
 
     // Solo sobre el Panel, que no abre diálogos propios: así nunca hay dos encima
-    if (ruta == "panel" && !registrando) {
+    if (ruta == "panel" && !registrando && !viendoNotificaciones) {
         com.jeffersonbatista.finanzas.ui.pantallas.ModalesInicio(vm) { ir(it) }
+    }
+    if (viendoNotificaciones) {
+        com.jeffersonbatista.finanzas.ui.pantallas.HojaNotificaciones(vm, cerrar = { viendoNotificaciones = false }) {
+            // Igual que tocar la notificación: "actualizar" y "anotar" tienen su propio camino
+            destinoPedido.value = it
+        }
     }
     if (registrando) {
         DialogoRegistro(cats, cerrar = { registrando = false }, limite = limite) { tipo, monto, fecha, comercio, cat, nota ->

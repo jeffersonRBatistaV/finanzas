@@ -86,6 +86,7 @@ object Recordatorios {
 
     fun disparar(context: Context, clave: String) {
         val r = lista((context.applicationContext as FinanzasApp).prefs.pagosFijos).firstOrNull { it.clave == clave } ?: return
+        Bandeja.anotar(context, r.titulo, r.texto, "plan")
         if (puedeNotificar(context)) {
             val n = NotificationCompat.Builder(context, Canales.RECORDATORIOS)
                 .setSmallIcon(R.drawable.ic_notif)

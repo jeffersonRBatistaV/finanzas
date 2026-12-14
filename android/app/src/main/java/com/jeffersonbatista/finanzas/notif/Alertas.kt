@@ -140,6 +140,7 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
         insistente: Boolean = false,
         destino: String = "panel",
     ) {
+        Bandeja.anotar(context, titulo, texto, destino)
         if (!puedeNotificar(context)) return
         val n = NotificationCompat.Builder(context, canal)
             .setSmallIcon(R.drawable.ic_notif)

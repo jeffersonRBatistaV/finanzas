@@ -43,6 +43,9 @@ class Actualizador(private val context: Context, private val api: Api, private v
         val v = disponible() ?: return
         if (prefs.versionAvisada == v.versionCode) return
         prefs.versionAvisada = v.versionCode
+        com.jeffersonbatista.finanzas.notif.Bandeja.anotar(
+            context, "Nueva versión de Finanzas: ${v.versionName}", "Toca para instalarla. Tus datos se conservan.", DESTINO,
+        )
         if (!puedeNotificar(context)) return
         val n = NotificationCompat.Builder(context, Canales.ACTUALIZACIONES)
             .setSmallIcon(R.drawable.ic_notif)

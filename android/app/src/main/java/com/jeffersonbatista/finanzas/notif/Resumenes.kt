@@ -95,6 +95,7 @@ object Resumenes {
     }
 
     private fun notificar(context: Context, id: Int, titulo: String, texto: String) {
+        Bandeja.anotar(context, titulo, texto, "analisis")
         if (!puedeNotificar(context)) return
         val n = NotificationCompat.Builder(context, Canales.RESUMENES)
             .setSmallIcon(R.drawable.ic_notif)

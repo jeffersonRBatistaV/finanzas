@@ -241,6 +241,14 @@ if tocar_texto "Nivel "; then
   adb shell input keyevent KEYCODE_BACK
   sleep 1
 fi
+# La campanita: alertas vigentes e historial de notificaciones
+if tocar_texto 'content-desc="Notificaciones'; then
+  sleep 2
+  sigue_viva "notificaciones"
+  captura 38-notificaciones
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+fi
 ir movimientos 31-movimientos-normal
 ir analisis 32-analisis-normal
 ir plan 33-plan-normal
