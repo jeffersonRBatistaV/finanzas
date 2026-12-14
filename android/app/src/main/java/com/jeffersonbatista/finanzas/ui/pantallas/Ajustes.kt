@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -33,13 +33,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jeffersonbatista.finanzas.dominio.Presupuesto
-import com.jeffersonbatista.finanzas.dominio.aCentavos
 import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.notif.puedeNotificar
 import com.jeffersonbatista.finanzas.ui.AppViewModel
@@ -54,11 +51,18 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
     var avanzado by rememberSaveable { mutableStateOf(false) }
     val faltaConectar = remember { !vm.prefs.configurado }
     val faltaPermiso = remember { !puedeNotificar(context) || !alarmasExactas(context) }
-    var editandoClave by remember { mutableStateOf<String?>(null) }
+    val metas by vm.metas.collectAsStateWithLifecycle()
+    val borrador = remember { Borrador(mutableStateMapOf(), mutableStateMapOf()) }
 
+    Column(Modifier.fillMaxSize()) {
+    // La calculadora queda fija arriba: se ve mientras mueves cualquier barra
+    CalculadoraGasto(
+        simulacion(config, borrador, metas), borrador.hayCambios,
+        Modifier.padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = 4.dp),
+    )
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp),
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = if (borrador.hayCambios) 8.dp else padding.calculateBottomPadding() + 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val servidor: @Composable () -> Unit = {
@@ -94,29 +98,13 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
         if (faltaConectar) servidor()
         if (faltaPermiso) permisos()
 
-        Tarjeta("Presupuesto") {
-            Presupuesto.CLAVES.forEach { (clave, nombre) ->
-                Row(Modifier.fillMaxWidth().clickable { editandoClave = clave }.padding(vertical = 6.dp)) {
-                    Text(nombre, Modifier.weight(1f))
-                    val v = config[clave]
-                    Text(
-                        when {
-                            // Estos dos tienen un valor de fábrica que la app ya está usando
-                            v == null && clave == "pago_tarjeta_mensual" -> pesos(Presupuesto().pagoTarjetaMensual, compacto = true)
-                            v == null && clave == "tasa_usd_dop" -> Presupuesto().tasaUsdDop.toString()
-                            v == null -> "Sin poner"
-                            clave == "tasa_usd_dop" -> v
-                            else -> aCentavos(v)?.let { pesos(it, compacto = true) } ?: v
-                        },
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
+        AjustesDinero(vm, config, borrador, metas)
 
         TarjetaPagosFijos(vm)
 
         TarjetaCategorias(vm)
+
+        AjustesMascota(vm)
 
         Tarjeta("Privacidad y datos") {
             var bloqueo by remember { mutableStateOf(vm.prefs.bloqueo) }
@@ -203,14 +191,18 @@ fun PantallaAjustes(vm: AppViewModel, padding: PaddingValues, pedirPermisoNotifi
         }
     }
 
-    editandoClave?.let { clave ->
-        DialogoValor(
-            Presupuesto.CLAVES[clave] ?: clave, config[clave].orEmpty(), null,
-            cerrar = { editandoClave = null },
-        ) { texto ->
-            if (texto.replace(",", "").toDoubleOrNull() == null) return@DialogoValor false
-            vm.guardarConfig(clave, texto.replace(",", "")); true
+    if (borrador.hayCambios) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = padding.calculateBottomPadding() + 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedButton(onClick = { borrador.descartar() }, modifier = Modifier.weight(1f)) { Text("Descartar") }
+            Button(
+                onClick = { vm.guardarAjustes(borrador.valores.toMap(), borrador.aportes.toMap()); borrador.descartar() },
+                modifier = Modifier.weight(1f),
+            ) { Text("Guardar cambios") }
         }
+    }
     }
 }
 
@@ -224,26 +216,6 @@ private fun Permiso(nombre: String, concedido: Boolean, pedir: () -> Unit) {
         if (concedido) Text("Activo", color = MaterialTheme.colorScheme.primary)
         else TextButton(onClick = pedir) { Text("Activar") }
     }
-}
-
-@Composable
-private fun DialogoValor(titulo: String, inicial: String, ayuda: String?, cerrar: () -> Unit, guardar: (String) -> Boolean) {
-    var texto by remember { mutableStateOf(inicial) }
-    var error by remember { mutableStateOf(false) }
-    DialogoApp(
-        onDismissRequest = cerrar,
-        title = { Text(titulo) },
-        text = {
-            OutlinedTextField(
-                texto, { texto = it; error = false },
-                singleLine = true, isError = error,
-                supportingText = { Text(if (error) "Número no válido" else ayuda.orEmpty()) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            )
-        },
-        confirmButton = { TextButton(onClick = { if (guardar(texto.trim())) cerrar() else error = true }) { Text("Guardar") } },
-        dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
-    )
 }
 
 @Composable

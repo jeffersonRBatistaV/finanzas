@@ -30,8 +30,6 @@ import com.jeffersonbatista.finanzas.data.local.Categoria
 import com.jeffersonbatista.finanzas.dominio.CATEGORIA_POR_DEFECTO
 import com.jeffersonbatista.finanzas.dominio.PagoFijo
 import com.jeffersonbatista.finanzas.dominio.PagosFijos
-import com.jeffersonbatista.finanzas.dominio.aCentavos
-import com.jeffersonbatista.finanzas.dominio.centavosEnPesos
 import com.jeffersonbatista.finanzas.dominio.normalizar
 import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.ui.AppViewModel
@@ -73,11 +71,11 @@ fun TarjetaCategorias(vm: AppViewModel) {
 @Composable
 private fun DialogoCategoria(c: Categoria?, cats: List<Categoria>, vm: AppViewModel, cerrar: () -> Unit) {
     var nombre by remember { mutableStateOf(c?.nombre ?: "") }
-    var tope by remember { mutableStateOf(centavosEnPesos(c?.topeCentavos)) }
+    var tope by remember { mutableStateOf(c?.topeCentavos ?: 0L) }
     var palabras by remember { mutableStateOf("") }
     var borrando by remember { mutableStateOf(false) }
     val repetido = cats.any { it.id != c?.id && normalizar(it.nombre) == normalizar(nombre) }
-    val centavos = aCentavos(tope)
+    val centavos = tope.takeIf { it > 0L }
     if (borrando && c != null) {
         AlertDialog(
             onDismissRequest = { borrando = false },
@@ -97,7 +95,7 @@ private fun DialogoCategoria(c: Categoria?, cats: List<Categoria>, vm: AppViewMo
                     nombre, { nombre = it }, label = { Text("Nombre") }, singleLine = true, isError = repetido,
                     supportingText = if (repetido) ({ Text("Ya existe una con ese nombre") }) else null, modifier = Modifier.fillMaxWidth(),
                 )
-                CampoMonto(tope, { tope = it }, etiqueta = "Tope por quincena (opcional)")
+                BarraMonto("Tope por quincena", tope, { tope = it }, base = 30_000_00, cero = "Sin tope")
                 if (c == null) {
                     OutlinedTextField(
                         palabras, { palabras = it }, label = { Text("Comercios (opcional)") }, modifier = Modifier.fillMaxWidth(),
@@ -110,7 +108,7 @@ private fun DialogoCategoria(c: Categoria?, cats: List<Categoria>, vm: AppViewMo
         },
         confirmButton = {
             TextButton(
-                enabled = nombre.isNotBlank() && !repetido && (tope.isBlank() || centavos != null),
+                enabled = nombre.isNotBlank() && !repetido,
                 onClick = {
                     if (c == null) vm.crearCategoria(nombre, centavos, palabras.split(','))
                     else vm.guardarCategoria(c.copy(nombre = nombre.trim(), topeCentavos = centavos))
@@ -149,10 +147,10 @@ fun TarjetaPagosFijos(vm: AppViewModel) {
 @Composable
 private fun DialogoPagoFijo(p: PagoFijo?, cerrar: () -> Unit, guardar: (PagoFijo) -> Unit) {
     var nombre by remember { mutableStateOf(p?.nombre ?: "") }
-    var monto by remember { mutableStateOf(centavosEnPesos(p?.montoCentavos)) }
+    var monto by remember { mutableStateOf(p?.montoCentavos ?: 0L) }
     var dia by remember { mutableStateOf(p?.dia?.toString() ?: "") }
     var comercio by remember { mutableStateOf(p?.comercio ?: "") }
-    val centavos = aCentavos(monto)
+    val centavos = monto
     val d = dia.toIntOrNull()?.takeIf { it in 1..31 }
     DialogoApp(
         onDismissRequest = cerrar,
@@ -160,7 +158,7 @@ private fun DialogoPagoFijo(p: PagoFijo?, cerrar: () -> Unit, guardar: (PagoFijo
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                CampoMonto(monto, { monto = it })
+                BarraMonto("Monto al mes", monto, { monto = it }, base = 30_000_00, paso = 100_00)
                 OutlinedTextField(
                     dia, { v -> dia = v.filter { it.isDigit() }.take(2) }, label = { Text("Día del mes") }, singleLine = true,
                     isError = dia.isNotEmpty() && d == null,
@@ -179,10 +177,10 @@ private fun DialogoPagoFijo(p: PagoFijo?, cerrar: () -> Unit, guardar: (PagoFijo
         },
         confirmButton = {
             TextButton(
-                enabled = nombre.isNotBlank() && centavos != null && centavos > 0L && d != null,
+                enabled = nombre.isNotBlank() && centavos > 0L && d != null,
                 onClick = {
                     val id = p?.id ?: java.util.UUID.randomUUID().toString()
-                    guardar(PagoFijo(id, nombre.trim(), centavos!!, d!!, comercio.trim()))
+                    guardar(PagoFijo(id, nombre.trim(), centavos, d!!, comercio.trim()))
                     cerrar()
                 },
             ) { Text("Guardar") }

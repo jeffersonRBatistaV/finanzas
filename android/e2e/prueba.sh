@@ -174,7 +174,7 @@ poner_cobro() {
   sleep 1
   adb shell input text 200000
   sleep 1
-  tocar_texto "Guardar"
+  tocar_texto "Listo"
   sleep 2
 }
 # Cierra lo que pregunte al entrar, menos el ahorro, que se comprueba aparte
@@ -193,8 +193,13 @@ cerrar_avisos() {
 }
 abrir
 ir ajustes 20-ajustes
-poner_cobro "Ingreso del día 15"
-poner_cobro "Ingreso del día 30"
+poner_cobro "Cobro del 15"
+poner_cobro "Cobro del 30"
+# La calculadora de arriba ya muestra el efecto; nada se guarda hasta tocar "Guardar cambios"
+captura 39-calculadora-probando
+tocar_texto "Guardar cambios" || { echo "No salió Guardar cambios"; exit 1; }
+sleep 2
+captura 40-calculadora-guardada
 # Las preguntas solo salen sobre el Panel
 ir panel 21-pregunta-ahorro
 ver_texto "Primero tu ahorro" || { echo "No preguntó por el ahorro"; exit 1; }

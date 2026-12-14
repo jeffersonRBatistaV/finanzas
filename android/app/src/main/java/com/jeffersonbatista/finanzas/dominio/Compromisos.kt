@@ -81,6 +81,9 @@ data class Compromiso(
 
 object Compromisos {
     const val PREFIJO_RESPUESTA = "compromiso:"
+
+    /** "1": al cobrar, el ahorro de las metas se anota solo, sin preguntar. */
+    const val AHORRO_AUTOMATICO = "ahorro_auto_confirmar"
     const val MAX_POSPONER = 2
     const val RAZON_MINIMA = 10
     private const val DIA_TARJETA = 24
@@ -218,7 +221,7 @@ object Compromisos {
             if (c.hecho) return@filter false
             val r = leerRespuesta(config, c.clave)
             when (c.tipo) {
-                TipoCompromiso.AHORRO -> r.razon.isBlank()
+                TipoCompromiso.AHORRO -> r.razon.isBlank() && config[AHORRO_AUTOMATICO] != "1"
                 TipoCompromiso.TARJETA -> !hoy.isBefore(c.vence.minusDays(DIAS_AVISO_TARJETA)) && r.preguntado != hoy.toString()
                 TipoCompromiso.PAGO_FIJO -> !hoy.isBefore(c.vence) && r.preguntado != hoy.toString()
                 TipoCompromiso.SUSCRIPCION -> false

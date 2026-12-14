@@ -153,6 +153,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun nombrarMascota(nombre: String) = guardarConfig(Mascota.CLAVE_NOMBRE, nombre.trim())
 
+    /** Con el ahorro automático encendido, el ahorro de la quincena se anota solo al abrir la app. */
+    private val ahorroAutomatico = viewModelScope.launch {
+        combine(foto, _hoy) { f, hoy -> f to hoy }.collect { (f, hoy) ->
+            if (f.config[Compromisos.AHORRO_AUTOMATICO] != "1") return@collect
+            val c = f.compromisos(hoy).firstOrNull { it.tipo == com.jeffersonbatista.finanzas.dominio.TipoCompromiso.AHORRO && !it.hecho }
+                ?: return@collect
+            repo.cumplir(c, hoy)
+            cambioLocal()
+            Bandeja.anotar(app, "Ahorro apartado", "Se anotaron ${com.jeffersonbatista.finanzas.dominio.pesos(c.falta, compacto = true)} para tus metas.", "plan")
+        }
+    }
+
     /** Lo apartado en la quincena actual: ahorro, tarjeta, pagos fijos y suscripciones. */
     val compromisos: StateFlow<List<Compromiso>> = combine(foto, _hoy) { f, hoy -> f.compromisos(hoy) }.estado(emptyList())
 
@@ -400,6 +412,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (nuevoId == com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) {
             repo.guardarConfig("meta_ahorro", (meta / 100).toString())
             repo.guardarConfig("aporte_ahorro_mensual", (aporte / 100).toString())
+        }
+        cambioLocal()
+    }
+
+    /** Lo que se probó con las barras de Ajustes: valores de configuración y aportes mensuales por meta. */
+    fun guardarAjustes(valores: Map<String, String>, aportes: Map<String, Long>) = viewModelScope.launch {
+        valores.forEach { (k, v) -> repo.guardarConfig(k, v) }
+        metas.value.map { it.meta }.filter { it.id in aportes }.forEach { m ->
+            val a = aportes.getValue(m.id)
+            repo.guardarMeta(m.copy(aporteMensualCentavos = a))
+            if (m.id == com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) repo.guardarConfig("aporte_ahorro_mensual", (a / 100).toString())
         }
         cambioLocal()
     }
