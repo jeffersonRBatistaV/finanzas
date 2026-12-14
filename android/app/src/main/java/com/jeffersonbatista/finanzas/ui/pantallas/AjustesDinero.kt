@@ -29,7 +29,7 @@ import com.jeffersonbatista.finanzas.dominio.EstadoMeta
 import com.jeffersonbatista.finanzas.dominio.Presupuesto
 import com.jeffersonbatista.finanzas.dominio.Simulacion
 import com.jeffersonbatista.finanzas.dominio.centavosEnPesos
-import com.jeffersonbatista.finanzas.dominio.pesos
+import com.jeffersonbatista.finanzas.dominio.pesosEnteros
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
 import com.jeffersonbatista.finanzas.ui.tema.vidrio
@@ -72,12 +72,12 @@ fun CalculadoraGasto(s: Simulacion, probando: Boolean, modifier: Modifier = Modi
             Cifra("Por mes", r.mes, Modifier.weight(1f))
         }
         Text(
-            "Ingresos ${pesos(s.ingreso15 + s.ingreso30, compacto = true)} − tarjeta ${pesos(s.pagoTarjeta, compacto = true)} − " +
-                "ahorro ${pesos(s.ahorro, compacto = true)} − pagos fijos ${pesos(s.pagosFijos, compacto = true)}, al mes.",
+            "Al mes: ingresos ${pesosEnteros(s.ingreso15 + s.ingreso30)} − tarjeta ${pesosEnteros(s.pagoTarjeta)} − " +
+                "ahorro ${pesosEnteros(s.ahorro)} − pagos fijos ${pesosEnteros(s.pagosFijos)}.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (!r.alcanza) {
-            Text("No alcanza: te faltan ${pesos(-r.mes, compacto = true)} al mes.", style = MaterialTheme.typography.bodySmall, color = ColoresNivel.excedido)
+            Text("No alcanza: te faltan ${pesosEnteros(-r.mes)} al mes.", style = MaterialTheme.typography.bodySmall, color = ColoresNivel.excedido)
         }
     }
 }
@@ -86,7 +86,8 @@ fun CalculadoraGasto(s: Simulacion, probando: Boolean, modifier: Modifier = Modi
 private fun Cifra(nombre: String, centavos: Long, modifier: Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
-            pesos(centavos, compacto = true), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            // Pesos enteros y en una línea: tres cifras caben lado a lado en pantallas angostas
+            pesosEnteros(centavos), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false,
             color = if (centavos < 0L) ColoresNivel.excedido else MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center,
         )
         Text(nombre, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
