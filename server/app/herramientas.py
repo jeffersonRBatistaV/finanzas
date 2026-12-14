@@ -3,6 +3,7 @@
   python -m app.herramientas token      Genera un token de API y muestra su hash para el .env
   python -m app.herramientas gmail      Autoriza Gmail (abre el navegador) y guarda el token
   python -m app.herramientas respaldo RUTA   Copia consistente de la base (VACUUM INTO)
+  python -m app.herramientas releer AAAA/MM/DD   Vuelve a leer correos omitidos desde esa fecha
 """
 
 from __future__ import annotations
@@ -39,6 +40,11 @@ def main(args: list[str]) -> int:
         con.execute("VACUUM INTO ?", (args[1],))
         con.close()
         print(f"Respaldo en {args[1]}")
+        return 0
+    if args[0] == "releer" and len(args) == 2:
+        from app.gmail.lector import ejecutar
+
+        print(ejecutar(desde=args[1], releer_omitidos=True))
         return 0
     print(__doc__)
     return 1

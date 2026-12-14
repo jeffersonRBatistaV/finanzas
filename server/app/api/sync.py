@@ -28,12 +28,13 @@ COLUMNAS = {
     "categorias": ("nombre", "tope_centavos", "orden", "borrado"),
     "reglas": ("patron", "categoria_id", "borrado"),
     "cortes_tarjeta": ("balance_centavos", "fecha_limite", "tarjeta", "borrado"),
-    "aportes_ahorro": ("fecha", "monto_centavos", "nota", "borrado"),
+    "aportes_ahorro": ("fecha", "monto_centavos", "nota", "meta_id", "borrado"),
+    "metas": ("nombre", "meta_centavos", "aporte_mensual_centavos", "orden", "borrado"),
     "config": ("valor", "borrado"),
 }
 COLUMNAS_TX_MANUAL = ("tipo", "monto_centavos", "moneda", "fecha", "comercio", "categoria_id",
-                      "nota", "borrado")
-COLUMNAS_TX_CORREO = ("categoria_id", "nota", "borrado")
+                      "nota", "partes", "borrado")
+COLUMNAS_TX_CORREO = ("categoria_id", "nota", "partes", "borrado")
 
 
 class Cambios(BaseModel):

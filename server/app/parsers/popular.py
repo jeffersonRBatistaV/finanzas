@@ -9,6 +9,7 @@ El asunto llega como 'Notificación de Consumo' o 'Notificacion de Consumo'.
 from __future__ import annotations
 
 import re
+from datetime import date
 
 from app.dominio.texto import normalizar
 from app.parsers.comun import ErrorDeParser, Movimiento, a_centavos, a_texto, fecha_dmy
@@ -52,4 +53,36 @@ def parsear(cuerpo: str) -> Movimiento:
         tarjeta=f"{tipo} {ultimos}".strip(),
         # Solo se descartan como gasto los consumos con tarjeta de crédito explícita.
         es_credito="CREDITO" in tipo_norm or tipo_norm.startswith(("MC ", "MASTERCARD")),
+    )
+
+
+# Ingresos: 'Depósito por ATM' y 'Notificación transf recibida via app e IB'.
+#   Monto | Fecha | Canal   ('RD 11,000.00 20261130 BANCO POPULAR OF.OLE ...' o 'RD 1,850.00 6/8/2026 APP POPULAR')
+_FILA_INGRESO = re.compile(
+    r"Canal\s+(?P<moneda>RD|US)\$?\s*(?P<monto>[\d,]+\.\d{2})\s+"
+    r"(?P<fecha>\d{8}|\d{1,2}/\d{1,2}/\d{4})\s+(?P<canal>.+?)\s+(?:En caso|Si necesita|Para m[aá]s)",
+    re.IGNORECASE,
+)
+
+
+def es_aviso_ingreso(remitente: str, asunto: str) -> bool:
+    a = normalizar(asunto).lower()
+    return REMITENTE in remitente.lower() and ("deposito" in a or "recibida" in a)
+
+
+def parsear_ingreso(asunto: str, cuerpo: str) -> Movimiento:
+    texto = a_texto(cuerpo)
+    fila = _FILA_INGRESO.search(texto)
+    if not fila:
+        raise ErrorDeParser("No se encontró el detalle del ingreso")
+    f = fila.group("fecha")
+    fecha = date(int(f[:4]), int(f[4:6]), int(f[6:])) if "/" not in f else fecha_dmy(f)
+    origen = "Depósito" if "deposito" in normalizar(asunto).lower() else "Transferencia recibida"
+    return Movimiento(
+        monto_centavos=a_centavos(fila.group("monto")),
+        moneda="DOP" if fila.group("moneda").upper() == "RD" else "USD",
+        fecha=fecha,
+        comercio=f"{origen} · {fila.group('canal').strip()}",
+        estatus="Aprobada",
+        es_ingreso=True,
     )

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import json
 import math
 import sqlite3
 from dataclasses import asdict, dataclass, field
@@ -64,19 +65,35 @@ def nivel_de(gastado_c: int, tope_c: int | None) -> tuple[float | None, str]:
     return round(p * 100, 1), "ok"
 
 
+def repartir(categoria_id: str | None, monto: int, partes: str) -> list[tuple[str, int]]:
+    """Reparte un monto entre la categoría principal y las partes de una división.
+    Si las partes no son válidas o suman más que el total, todo queda en la principal."""
+    principal = categoria_id or "otros"
+    if not partes:
+        return [(principal, monto)]
+    try:
+        lista = [(str(p["categoria_id"]), int(p["monto_centavos"])) for p in json.loads(partes)]
+    except (ValueError, TypeError, KeyError):
+        return [(principal, monto)]
+    asignado = sum(m for _, m in lista)
+    if any(m <= 0 for _, m in lista) or asignado > monto:
+        return [(principal, monto)]
+    resto = monto - asignado
+    return ([(principal, resto)] if resto else []) + lista
+
+
 def gasto_por_categoria(con: sqlite3.Connection, q: Quincena, tasa: float) -> dict[str, int]:
     filas = con.execute(
-        "SELECT categoria_id, tipo, monto_centavos, moneda FROM transacciones "
+        "SELECT categoria_id, tipo, monto_centavos, moneda, partes FROM transacciones "
         "WHERE borrado = 0 AND duplicado_de IS NULL AND tipo IN ('gasto','reembolso') "
         "AND fecha BETWEEN ? AND ?",
         (q.inicio.isoformat(), q.fin.isoformat()),
     ).fetchall()
     totales: dict[str, int] = {}
     for f in filas:
-        c = _centavos_dop(f["monto_centavos"], f["moneda"], tasa)
         signo = -1 if f["tipo"] == "reembolso" else 1
-        cid = f["categoria_id"] or "otros"
-        totales[cid] = totales.get(cid, 0) + signo * c
+        for cid, monto in repartir(f["categoria_id"], f["monto_centavos"], f["partes"]):
+            totales[cid] = totales.get(cid, 0) + signo * _centavos_dop(monto, f["moneda"], tasa)
     return totales
 
 
@@ -149,7 +166,7 @@ def estado_ahorro(con: sqlite3.Connection, conf: dict[str, str], hoy: date) -> E
     meta = float(conf["meta_ahorro"])
     aporte = float(conf["aporte_ahorro_mensual"])
     ahorrado = con.execute(
-        "SELECT COALESCE(SUM(monto_centavos), 0) FROM aportes_ahorro WHERE borrado = 0"
+        "SELECT COALESCE(SUM(monto_centavos), 0) FROM aportes_ahorro WHERE borrado = 0 AND meta_id = 'emergencia'"
     ).fetchone()[0] / 100
     falta = max(meta - ahorrado, 0)
     meses = math.ceil(falta / aporte) if aporte > 0 else None
@@ -180,6 +197,7 @@ class Resumen:
     ingreso_quincena: float
     apartado_quincena: float
     gastado_quincena: float
+    ingresos_extra: float
     disponible: float
     categorias: list[EstadoCategoria] = field(default_factory=list)
     tarjeta: EstadoTarjeta | None = None
@@ -198,6 +216,12 @@ def resumen(con: sqlite3.Connection, hoy: date) -> Resumen:
     gastado = round(sum(c.gastado for c in cats), 2)
     ingreso = float(conf[f"ingreso_quincena_{q.dia_cobro}"])
     apartado = float(conf[f"apartado_quincena_{q.dia_cobro}"])
+    extra_c = con.execute(
+        "SELECT COALESCE(SUM(monto_centavos), 0) FROM transacciones WHERE borrado = 0 AND tipo = 'ingreso' "
+        "AND moneda = 'DOP' AND fecha BETWEEN ? AND ?",
+        (q.inicio.isoformat(), q.fin.isoformat()),
+    ).fetchone()[0]
+    extra = round(extra_c / 100, 2)
     sin_categoria = con.execute(
         "SELECT COUNT(*) FROM transacciones WHERE borrado = 0 AND duplicado_de IS NULL "
         "AND tipo = 'gasto' AND categoria_id = 'otros' AND categoria_manual = 0 "
@@ -212,7 +236,8 @@ def resumen(con: sqlite3.Connection, hoy: date) -> Resumen:
         ingreso_quincena=ingreso,
         apartado_quincena=apartado,
         gastado_quincena=gastado,
-        disponible=round(ingreso - apartado - gastado, 2),
+        ingresos_extra=extra,
+        disponible=round(ingreso + extra - apartado - gastado, 2),
         categorias=cats,
         tarjeta=estado_tarjeta(con, conf),
         ahorro=estado_ahorro(con, conf, hoy),
