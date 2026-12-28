@@ -46,7 +46,7 @@ fun TarjetaCategorias(vm: AppViewModel) {
     Tarjeta {
         Text("Toca una para cambiar su nombre o su tope por quincena.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 14.dp)) {
                 Text("Arrastrar sobrantes")
                 Text(
                     "Lo que no gastes de un tope se suma al de la quincena siguiente.",
@@ -64,7 +64,7 @@ fun TarjetaCategorias(vm: AppViewModel) {
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Medalla(iconoCategoria(c.id), colorDeCategoria(c.id), 36.dp)
-                Text(c.nombre, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(c.nombre, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(c.topeCentavos?.let { pesos(it, compacto = true) } ?: "Sin tope", color = MaterialTheme.colorScheme.primary)
             }
         }

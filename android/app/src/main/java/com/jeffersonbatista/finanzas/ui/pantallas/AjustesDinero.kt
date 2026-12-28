@@ -137,7 +137,7 @@ fun AjustesDinero(vm: AppViewModel, config: Map<String, String>, b: Borrador, me
             )
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 14.dp)) {
                 Text("Ahorro automático")
                 Text(
                     "Al cobrar, el ahorro de tus metas se anota solo, sin preguntarte. Recuerda moverlo a tu cuenta de ahorro.",

@@ -84,45 +84,45 @@ fun PantallaPanel(vm: AppViewModel, ir: (String) -> Unit, padding: PaddingValues
     val hoy = LocalDate.now()
 
     Refrescable(vm, padding.calculateTopPadding()) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        item { com.jeffersonbatista.finanzas.ui.mascota.TarjetaMascota(vm) { ir("mascota") } }
-        item { TarjetaPrincipal(resumen, limite?.takeIf { it.activo && resumen.quincena.contiene(hoy) }, compromisos, estado, ir) }
-        if (resumen.sinCategoria > 0) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item { com.jeffersonbatista.finanzas.ui.mascota.TarjetaMascota(vm) { ir("mascota") } }
+            item { TarjetaPrincipal(resumen, limite?.takeIf { it.activo && resumen.quincena.contiene(hoy) }, compromisos, estado, ir) }
+            if (resumen.sinCategoria > 0) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().vidrioSol().padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            if (resumen.sinCategoria == 1) "1 gasto por clasificar" else "${resumen.sinCategoria} gastos por clasificar",
+                            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                        )
+                        TextButton(onClick = { vm.verPorClasificar(); ir("movimientos") }) { Text("Revisar") }
+                    }
+                }
+            }
             item {
-                Row(
-                    Modifier.fillMaxWidth().vidrioSol().padding(start = 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (resumen.sinCategoria == 1) "1 gasto por clasificar" else "${resumen.sinCategoria} gastos por clasificar",
-                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                    )
-                    TextButton(onClick = { vm.verPorClasificar(); ir("movimientos") }) { Text("Revisar") }
+                Tarjeta("Topes de la quincena", accion = "Editar", alAccionar = { ir("ajustes/categorias") }) {
+                    // Primero lo que está más cerca de pasarse
+                    val visibles = resumen.categorias.filter { it.categoria.topeCentavos != null || it.gastadoCentavos > 0L }
+                        .sortedByDescending { it.porcentaje ?: 0.0 }
+                    if (visibles.isEmpty()) Text("Ponle un tope a una categoría para que la app te avise antes de pasarte.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) { visibles.forEach { FilaTope(it) } }
+                }
+            }
+            item { TarjetaConsejos(consejos, hoy) { ir("analisis") } }
+            item {
+                Tarjeta("Próximos pagos y recordatorios") {
+                    Recordatorios.proximosDesde(hoy, lista = Recordatorios.lista(PagosFijos.desde(config))).forEach { (cuando, rec) ->
+                        Fila(rec.titulo, fechaCorta(cuando.toLocalDate()))
+                    }
                 }
             }
         }
-        item {
-            Tarjeta("Topes de la quincena", accion = "Editar", alAccionar = { ir("ajustes/categorias") }) {
-                // Primero lo que está más cerca de pasarse
-                val visibles = resumen.categorias.filter { it.categoria.topeCentavos != null || it.gastadoCentavos > 0L }
-                    .sortedByDescending { it.porcentaje ?: 0.0 }
-                if (visibles.isEmpty()) Text("Ponle un tope a una categoría para que la app te avise antes de pasarte.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) { visibles.forEach { FilaTope(it) } }
-            }
-        }
-        item { TarjetaConsejos(consejos, hoy) { ir("analisis") } }
-        item {
-            Tarjeta("Próximos pagos y recordatorios") {
-                Recordatorios.proximosDesde(hoy, lista = Recordatorios.lista(PagosFijos.desde(config))).forEach { (cuando, rec) ->
-                    Fila(rec.titulo, fechaCorta(cuando.toLocalDate()))
-                }
-            }
-        }
-    }
     }
 }
 
@@ -264,7 +264,7 @@ private fun FilaTope(e: EstadoCategoria) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(
                         when {
-                            queda < 0L -> "Te pasaste por ${pesosEnteros(-queda)}"
+                            queda < 0L -> "${pesosEnteros(-queda)} de más"
                             queda == 0L -> "Llegaste al tope"
                             else -> "Quedan ${pesosEnteros(queda)}"
                         },

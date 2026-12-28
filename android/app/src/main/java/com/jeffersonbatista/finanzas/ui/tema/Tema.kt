@@ -75,7 +75,7 @@ object ColoresNivel {
 }
 
 @OptIn(ExperimentalTextApi::class)
-private fun bricolage(peso: Int, ancho: Float = 100f, optico: Float = 16f) = Font(
+private fun bricolage(peso: Int, ancho: Float = 100f, optico: Float = 24f) = Font(
     R.font.bricolage_grotesque,
     weight = FontWeight(peso),
     variationSettings = FontVariation.Settings(FontVariation.weight(peso), FontVariation.width(ancho), FontVariation.Setting("opsz", optico)),
@@ -97,7 +97,7 @@ val Bricolage = FontFamily(bricolage(500), bricolage(600), bricolage(700))
 val BricolageEstrecha = FontFamily(bricolage(700, 82f, 40f))
 private val PublicSans = FontFamily(publicSans(400), publicSans(500), publicSans(600), publicSans(700))
 
-private fun TextStyle.titulo() = copy(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, lineBreak = LineBreak.Heading)
+private fun TextStyle.titulo() = copy(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp, lineBreak = LineBreak.Heading)
 private fun TextStyle.texto() = copy(fontFamily = PublicSans, letterSpacing = 0.sp, lineBreak = LineBreak.Paragraph)
 
 private val Letras = Typography().let { t ->

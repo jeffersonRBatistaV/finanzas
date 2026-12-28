@@ -42,7 +42,7 @@ fun corto(centavos: Long): String {
     return when {
         pesos >= 1_000_000 -> "%.1fM".format(pesos / 1_000_000)
         pesos >= 10_000 -> "%.0fk".format(pesos / 1_000)
-        pesos >= 1_000 -> "%.1fk".format(pesos / 1_000)
+        pesos >= 1_000 -> "%.1fk".format(pesos / 1_000).replace(".0k", "k")
         else -> "%.0f".format(pesos)
     }
 }

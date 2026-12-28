@@ -363,8 +363,8 @@ private fun Pendiente(icono: ImageVector, titulo: String, detalle: String, alToc
 @Composable
 private fun Interruptor(titulo: String, detalle: String, activo: Boolean, habilitado: Boolean, cambiar: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(titulo)
+        Column(Modifier.weight(1f).padding(end = 14.dp)) {
+            Text(titulo, style = MaterialTheme.typography.bodyLarge)
             Text(detalle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = activo, onCheckedChange = cambiar, enabled = habilitado)

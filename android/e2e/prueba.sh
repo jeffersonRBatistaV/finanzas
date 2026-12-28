@@ -99,9 +99,13 @@ ver_texto() {
 }
 # Baja hasta que el texto quede en el centro de la pantalla, lejos de las barras que lo taparían
 bajar_hasta() {
+  antes=
   for _ in $(seq 1 30); do
     y=$(coords_de "$1" | cut -d' ' -f2)
     if [ -n "$y" ] && [ "$y" -lt $((ALTO * 3 / 4)) ]; then return 0; fi
+    # Ya está al final de la página: no sube más, pero se ve
+    if [ -n "$y" ] && [ "$y" = "$antes" ]; then return 0; fi
+    antes=$y
     adb shell input swipe $((ANCHO / 2)) $((ALTO * 3 / 5)) $((ANCHO / 2)) $((ALTO * 2 / 5)) 400
     sleep 1
   done

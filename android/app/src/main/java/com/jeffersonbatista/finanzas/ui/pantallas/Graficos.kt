@@ -46,7 +46,7 @@ private fun progresoAnimado(clave: Any?): Float {
 
 /** Dona con el total en el centro y leyenda al lado. */
 @Composable
-fun Dona(porciones: List<Porcion>, centro: String, subtitulo: String, diametro: Dp = 148.dp) {
+fun Dona(porciones: List<Porcion>, centro: String, subtitulo: String, diametro: Dp = 128.dp) {
     val total = porciones.sumOf { it.valor }.coerceAtLeast(1)
     val p = progresoAnimado(porciones.map { it.valor })
     val pista = com.jeffersonbatista.finanzas.ui.tema.Pista
@@ -71,15 +71,13 @@ fun Dona(porciones: List<Porcion>, centro: String, subtitulo: String, diametro: 
                 Text(subtitulo, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             porciones.take(7).forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).background(s.color, CircleShape))
                     Spacer(Modifier.width(6.dp))
-                    Text(
-                        "${s.etiqueta}, ${s.valor * 100 / total} %",
-                        style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+                    Text(s.etiqueta, Modifier.weight(1f).padding(end = 6.dp), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${s.valor * 100 / total} %", style = MaterialTheme.typography.labelMedium)
                 }
             }
         }
