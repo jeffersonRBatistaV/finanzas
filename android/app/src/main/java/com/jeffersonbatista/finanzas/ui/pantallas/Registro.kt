@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.material3.SelectableDates
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -99,6 +100,7 @@ fun DialogoRegistro(
     val valido = centavos != null && centavos > 0 && (tipo == "pago_tarjeta" || comercio.isNotBlank())
     val vista = LocalView.current
     val foco = remember { FocusRequester() }
+    val gestorFoco = LocalFocusManager.current
     if (inicial == null) {
         LaunchedEffect(Unit) {
             delay(200)
@@ -148,6 +150,8 @@ fun DialogoRegistro(
                                     onClick = {
                                         comercio = s.nombre
                                         if (categoria == null || categoriaSugerida) { categoria = s.categoriaId; categoriaSugerida = true }
+                                        // Lo que sigue: el monto si falta; si no, cerrar el teclado para ver la categoría
+                                        if (centavos == null || centavos <= 0) runCatching { foco.requestFocus() } else gestorFoco.clearFocus()
                                     },
                                     label = { Text(s.nombre, maxLines = 1) },
                                 )

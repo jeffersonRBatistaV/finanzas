@@ -394,10 +394,11 @@ if marcado "Comida y delivery"; then fallo "La categoría de KFC se quedó sin K
 tocar_texto 'text="Shell"' || fallo "No sugirió Shell"
 sleep 1
 captura 62b-otro-sugerido
-marcado "Combustible" || fallo "Shell quedó con la categoría de otro comercio"
-# Mañana no se puede elegir
+# Sin teclado, para que se vean las categorías
 adb shell input keyevent KEYCODE_BACK
 sleep 1
+marcado "Combustible" || fallo "Shell quedó con la categoría de otro comercio"
+# Mañana no se puede elegir
 tocar_texto "Otro día" || fallo "No está Otro día"
 sleep 2
 captura 63-fecha
@@ -413,8 +414,12 @@ if man.month == hoy.month:
     sys.exit(0 if nodos and all('enabled="false"' in n for n in nodos) else 1)
 PY
 tocar_texto 'text="Cancelar"' && sleep 1
-adb shell input keyevent KEYCODE_BACK
-sleep 1
+# El primer Atrás puede cerrar solo el teclado
+for _ in 1 2 3; do
+  if ver_texto 'text="Descartar"'; then break; fi
+  adb shell input keyevent KEYCODE_BACK
+  sleep 1
+done
 tocar_texto 'text="Descartar"' || fallo "No preguntó antes de descartar"
 sleep 1
 
@@ -429,7 +434,9 @@ ir plan 64b-plan
 tocar_texto 'text="Editar"' && sleep 1
 tocar_campo 3 && vaciar && adb shell input text 8000 && sleep 1
 captura 64c-editar-meta
-tocar_texto 'text="Guardar"' && sleep 2
+tocar_texto 'text="Guardar"' && sleep 3
+# Al subir el aporte, la app pide apartar lo que falta
+if ver_texto "Primero tu ahorro"; then tocar_texto "Ya lo moví"; sleep 2; fi
 cerrar_avisos
 ir ajustes/dinero 64d-aporte
 if ver_texto "Guardar cambios"; then fallo "El aporte viejo sigue esperando para pisar el nuevo"; fi
