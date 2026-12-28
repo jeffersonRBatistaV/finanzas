@@ -1,5 +1,10 @@
 package com.jeffersonbatista.finanzas.ui.mascota
 
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Restaurant
+import androidx.compose.material3.Icon
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +21,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,17 +84,23 @@ fun TarjetaMascota(vm: AppViewModel, abrir: () -> Unit) {
         Box(Modifier.size(116.dp).clip(RoundedCornerShape(18.dp)).background(FONDO_DRAGON)) {
             Dragon(mascota, Modifier.fillMaxSize(), comiendo = comiendo && mascota.etapa != Etapa.HUEVO, retrato = true)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.weight(1f).padding(end = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
-                "${mascota.nombre.ifBlank { if (mascota.etapa == Etapa.HUEVO) "Huevo" else "Tu dragón" }} · Nivel ${mascota.nivel}",
-                style = MaterialTheme.typography.titleMedium,
+                mascota.nombre.ifBlank { if (mascota.etapa == Etapa.HUEVO) "Tu huevo" else "Tu dragón" },
+                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Barra(mascota.hambre / 100f, colorDe(mascota.animo))
-            novedad(nuevos)?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Icon(Icons.Filled.Restaurant, "Comida: ${mascota.hambre} de 100", Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Barra(mascota.hambre / 100f, colorDe(mascota.animo))
+            }
+            val nuevo = novedad(nuevos)
+            Text(
+                nuevo ?: guia?.breve.orEmpty(), style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (nuevo != null) FontWeight.SemiBold else FontWeight.Normal,
+            )
             guia?.let { g ->
-                Text(g.hoy, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    listOfNotNull(g.efectoHoy, "Faltan ${g.faltaXp} XP para subir").joinToString("  ·  "),
+                    "Nivel ${mascota.nivel}, faltan ${g.faltaXp} XP para el ${g.nivelSiguiente}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -175,6 +185,6 @@ private fun DialogoNombre(guardar: (String) -> Unit) {
                 OutlinedTextField(nombre, { nombre = it.take(20) }, singleLine = true, label = { Text("Nombre") })
             }
         },
-        confirmButton = { TextButton(onClick = { guardar(nombre) }, enabled = nombre.isNotBlank()) { Text("Listo") } },
+        confirmButton = { Button(onClick = { guardar(nombre) }, enabled = nombre.isNotBlank()) { Text("Listo") } },
     )
 }

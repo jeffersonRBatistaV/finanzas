@@ -1,5 +1,12 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
+import com.jeffersonbatista.finanzas.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,7 +27,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -39,35 +45,39 @@ fun PantallaBienvenida(vm: AppViewModel, terminar: () -> Unit) {
 
     FondoCaribe()
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
-        Column(
-            Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Text("Bienvenido a Finanzas", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-            Text(
-                "Tus gastos del Banco Popular y PayPal llegan solos desde tu correo. Solo necesitas conectarte una vez y decir cuánto cobras.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Text("1. Conexión", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(
-                token, { token = it }, label = { Text("Token del servidor") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-            )
-            if (avanzado) {
-                OutlinedTextField(url, { url = it }, label = { Text("Servidor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            } else {
-                TextButton(onClick = { avanzado = true }) { Text("Cambiar servidor") }
+        Column(Modifier.safeDrawingPadding().padding(horizontal = 20.dp)) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 24.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Sabe cuánto puedes gastar hoy", style = MaterialTheme.typography.headlineMedium)
+                    }
+                    Image(painterResource(R.drawable.etapa_huevo), null, Modifier.size(104.dp))
+                }
+                Text(
+                    "Tus gastos llegan solos desde el correo del banco. Tú ahorras, y de este huevo saldrá alguien que crece contigo.",
+                    style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Tarjeta("Tus cobros") {
+                    Text(
+                        "Con ellos se aparta tu ahorro y tus pagos, y sale tu límite de cada día.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    CampoMonto(ingreso15, { ingreso15 = it }, "Cobro del 15 (RD$)")
+                    CampoMonto(ingreso30, { ingreso30 = it }, "Cobro del 30 (RD$)")
+                }
+                Tarjeta("Conexión", accion = if (avanzado) null else "Cambiar servidor", alAccionar = { avanzado = true }) {
+                    OutlinedTextField(
+                        token, { token = it }, label = { Text("Token del servidor") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (avanzado) {
+                        OutlinedTextField(url, { url = it }, label = { Text("Servidor") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    }
+                }
             }
-
-            Text("2. Tus cobros", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "La app aparta sola tu ahorro y tus pagos, y te dice cuánto puedes gastar cada día.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            CampoMonto(ingreso15, { ingreso15 = it }, "Cobro del 15 (RD$)")
-            CampoMonto(ingreso30, { ingreso30 = it }, "Cobro del 30 (RD$)")
-
             Button(
                 onClick = {
                     mapOf(
@@ -79,11 +89,9 @@ fun PantallaBienvenida(vm: AppViewModel, terminar: () -> Unit) {
                     if (token.isNotBlank()) vm.guardarServidor(url, token)
                     terminar()
                 },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
             ) { Text("Empezar") }
-            TextButton(onClick = { vm.prefs.bienvenidaVista = true; terminar() }, modifier = Modifier.fillMaxWidth()) {
-                Text("Ahora no (puedes hacerlo luego en Ajustes)")
-            }
+            TextButton(onClick = { vm.prefs.bienvenidaVista = true; terminar() }, modifier = Modifier.fillMaxWidth()) { Text("Ahora no") }
         }
     }
 }

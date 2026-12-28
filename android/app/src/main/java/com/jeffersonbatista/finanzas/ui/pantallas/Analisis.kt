@@ -1,6 +1,10 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import com.jeffersonbatista.finanzas.dominio.nombreComercio
+import com.jeffersonbatista.finanzas.dominio.pesosEnteros
+import com.jeffersonbatista.finanzas.dominio.plural
+import com.jeffersonbatista.finanzas.ui.tema.colorDeCategoria
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,12 +16,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
 import java.time.format.DateTimeFormatter
@@ -52,32 +52,23 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
     val a by vm.analisis.collectAsStateWithLifecycle()
     val q by vm.quincena.collectAsStateWithLifecycle()
     val limite by vm.limite.collectAsStateWithLifecycle()
-    val datos = a ?: return
+    val datos = a ?: return Esqueleto(padding)
     val r = datos.resumen
-    val indice = r.categorias.mapIndexed { i, e -> e.categoria.id to i }.toMap()
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = vm::quincenaAnterior) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Quincena anterior") }
-                Text(
-                    rango(q),
-                    Modifier.weight(1f).clickable { vm.quincenaActual() },
-                    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-                )
-                IconButton(onClick = vm::quincenaSiguiente) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Quincena siguiente") }
-            }
+            SelectorQuincena(q, vm)
         }
 
         item {
             Tarjeta("¿En qué se fue?") {
                 val porciones = r.categorias.filter { it.gastadoCentavos > 0 }
                     .sortedByDescending { it.gastadoCentavos }
-                    .map { Porcion(it.categoria.nombre, it.gastadoCentavos, colorCategoria(indice[it.categoria.id] ?: 0)) }
+                    .map { Porcion(it.categoria.nombre, it.gastadoCentavos, colorDeCategoria(it.categoria.id)) }
                 if (porciones.isEmpty()) {
                     Text("Sin gastos en esta quincena.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
@@ -94,16 +85,16 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                 } else {
                     LineaRitmo(datos.acumulado, rt.diasTotales, rt.gastable)
                     Text(
-                        "Línea punteada: gasto parejo hasta ${pesos(rt.gastable, compacto = true)}.",
+                        "Línea punteada: gasto parejo hasta ${pesosEnteros(rt.gastable)}.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (datos.esActual) {
                         limite?.takeIf { it.activo }?.let { l ->
-                            Fila("Tu límite de hoy", pesos(l.limiteHoy, compacto = true), destacado = true)
+                            Fila("Tu límite de hoy", pesosEnteros(l.limiteHoy), destacado = true)
                             if (l.racha > 0) Fila("Días seguidos dentro del límite", "${l.racha}")
                         }
                         Fila("Días que faltan", "${rt.diasRestantes}")
-                        Fila("Cierre proyectado", pesos(rt.proyeccion, compacto = true))
+                        Fila("Cierre proyectado", pesosEnteros(rt.proyeccion))
                     } else {
                         Fila("Gastado de lo disponible", "${r.gastado * 100 / rt.gastable}%", destacado = true)
                     }
@@ -116,7 +107,7 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                 val presupuestoDia = if (datos.ritmo.gastable > 0) datos.ritmo.gastable / datos.ritmo.diasTotales else 0L
                 CalendarioGasto(q, datos.diario, presupuestoDia)
                 Text(
-                    if (presupuestoDia > 0) "Verde: por debajo de ${pesos(presupuestoDia, compacto = true)} al día. Rojo: por encima."
+                    if (presupuestoDia > 0) "Verde: por debajo de ${pesosEnteros(presupuestoDia)} al día. Rojo: por encima."
                     else "Más intenso = más gasto ese día.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -134,7 +125,7 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                 )
                 val conGasto = datos.historial.filter { it.gastado > 0 }
                 if (conGasto.size > 1) {
-                    Fila("Promedio por quincena", pesos(conGasto.sumOf { it.gastado } / conGasto.size, compacto = true))
+                    Fila("Promedio por quincena", pesosEnteros(conGasto.sumOf { it.gastado } / conGasto.size))
                 }
             }
         }
@@ -153,7 +144,7 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                                 )
                             }
                             Text(
-                                (if (sube) "+" else "") + pesos(c.diferencia, compacto = true),
+                                (if (sube) "+" else "") + pesosEnteros(c.diferencia),
                                 Modifier.padding(start = 6.dp),
                                 color = if (sube) ColoresNivel.excedido else ColoresNivel.ok,
                                 style = MaterialTheme.typography.bodyMedium,
@@ -169,8 +160,8 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                 Tarjeta("Dónde más gastas") {
                     datos.topComercios.forEach { c ->
                         Row(Modifier.fillMaxWidth()) {
-                            Text(c.nombre, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${pesos(c.total, compacto = true)} en ${c.veces}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(nombreComercio(c.nombre), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${pesosEnteros(c.total)}, ${plural(c.veces, "vez", "veces")}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
@@ -188,13 +179,13 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                     datos.recurrentes.forEach { rc ->
                         Row(Modifier.fillMaxWidth()) {
                             Column(Modifier.weight(1f)) {
-                                Text(rc.comercio, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(nombreComercio(rc.comercio), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 Text("Próximo: ${fechaCorta(rc.proxima)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(pesos(rc.montoTipico, compacto = true))
+                            Text(pesosEnteros(rc.montoTipico))
                         }
                     }
-                    Fila("Total al mes", pesos(datos.recurrentes.sumOf { it.montoTipico }, compacto = true), destacado = true)
+                    Fila("Total al mes", pesosEnteros(datos.recurrentes.sumOf { it.montoTipico }), destacado = true)
                 }
             }
         }
@@ -226,6 +217,8 @@ private fun CalendarioGasto(q: com.jeffersonbatista.finanzas.dominio.Quincena, d
             ) {
                 Text(
                     "${d.dayOfMonth}",
+                    // Sobre un color fuerte, el número va en claro
+                    color = if (color.alpha > 0.6f) Color.White else MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = if (d == hoy) FontWeight.Bold else FontWeight.Normal,
                 )

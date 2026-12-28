@@ -1,12 +1,14 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,7 +31,6 @@ import com.jeffersonbatista.finanzas.dominio.TipoCompromiso
 import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import com.jeffersonbatista.finanzas.ui.ModalInicio
-import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
 
 /** Lo que debe verse al abrir la app, de a uno: primero lo que hay que confirmar y luego lo que pasó. */
 @Composable
@@ -65,9 +66,9 @@ private fun ModalAhorro(c: Compromiso, r: RespuestaCompromiso, vm: AppViewModel)
         },
         confirmButton = {
             if (explicando) {
-                TextButton(enabled = razon.trim().length >= Compromisos.RAZON_MINIMA, onClick = { vm.noPude(c, razon.trim()) }) { Text("Guardar") }
+                Button(enabled = razon.trim().length >= Compromisos.RAZON_MINIMA, onClick = { vm.noPude(c, razon.trim()) }) { Text("Guardar") }
             } else {
-                TextButton(onClick = { vm.cumplir(c) }) { Text("Ya lo moví") }
+                Button(onClick = { vm.cumplir(c) }) { Text("Ya lo moví") }
             }
         },
         dismissButton = {
@@ -83,11 +84,11 @@ private fun ModalAhorro(c: Compromiso, r: RespuestaCompromiso, vm: AppViewModel)
 @Composable
 private fun ModalPago(c: Compromiso, vm: AppViewModel) {
     val tarjeta = c.tipo == TipoCompromiso.TARJETA
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = { vm.posponer(c) },
         title = { Text(if (tarjeta) "¿Ya pagaste la tarjeta?" else "¿Ya pagaste ${c.titulo.lowercase()}?") },
         text = { Text("Son ${pesos(c.falta, compacto = true)} y la fecha es el ${fechaCorta(c.vence)}.") },
-        confirmButton = { TextButton(onClick = { vm.cumplir(c) }) { Text("Ya lo pagué") } },
+        confirmButton = { Button(onClick = { vm.cumplir(c) }) { Text("Ya lo pagué") } },
         dismissButton = { TextButton(onClick = { vm.posponer(c) }) { Text("Todavía no") } },
     )
 }
@@ -95,7 +96,7 @@ private fun ModalPago(c: Compromiso, vm: AppViewModel) {
 /** Cómo terminó la quincena. Si sobró dinero, pide mandarlo a la tarjeta o al ahorro antes de que se gaste. */
 @Composable
 private fun ModalCierre(c: Cierre, pospuesto: Int, vm: AppViewModel) {
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = { if (!c.pideMover) vm.dejarCierre(c, true) },
         title = { Text(if (c.sobrante < 0L) "Te pasaste esta quincena" else "Así cerró tu quincena") },
         text = {
@@ -117,8 +118,8 @@ private fun ModalCierre(c: Cierre, pospuesto: Int, vm: AppViewModel) {
             }
         },
         confirmButton = {
-            if (c.pideMover) TextButton(onClick = { vm.cerrarQuincena(c) }) { Text("Ya lo mandé") }
-            else TextButton(onClick = { vm.dejarCierre(c, true) }) { Text("Entendido") }
+            if (c.pideMover) Button(onClick = { vm.cerrarQuincena(c) }) { Text("Ya lo mandé") }
+            else Button(onClick = { vm.dejarCierre(c, true) }) { Text("Entendido") }
         },
         dismissButton = if (c.pideMover) {
             {
@@ -132,25 +133,27 @@ private fun ModalCierre(c: Cierre, pospuesto: Int, vm: AppViewModel) {
 @Composable
 private fun ModalAlertas(alertas: List<AlertaInicio>, vm: AppViewModel, ir: (String) -> Unit) {
     val cerrar = { vm.alertasVistas(alertas) }
-    AlertDialog(
+    DialogoApp(
         onDismissRequest = cerrar,
         title = { Text("Esto pasó") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 alertas.take(AlertasInicio.MAXIMO).forEach { a ->
-                    Column(Modifier.fillMaxWidth().clickable { cerrar(); ir(a.destino) }) {
-                        Text(
-                            a.titulo,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (a.gravedad == 0) ColoresNivel.excedido else MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(a.texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(
+                        Modifier.fillMaxWidth().clickable { cerrar(); ir(a.destino) }.padding(vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        MedallaAlerta(a.gravedad)
+                        Column(Modifier.weight(1f)) {
+                            Text(a.titulo, style = MaterialTheme.typography.titleSmall)
+                            Text(a.texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                 }
                 val mas = alertas.size - AlertasInicio.MAXIMO
                 if (mas > 0) Text("Y $mas más.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = cerrar) { Text("Entendido") } },
+        confirmButton = { Button(onClick = cerrar) { Text("Entendido") } },
     )
 }

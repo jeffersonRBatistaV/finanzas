@@ -70,7 +70,7 @@ object AlertasInicio {
             )
         }
         if (ultimaSyncMs != null && ultimaSyncMs > 0L && ahoraMs - ultimaSyncMs > HORAS_SIN_SYNC * 3_600_000L) {
-            l += AlertaInicio("sync-$hoy", "Más de un día sin sincronizar", "Puede faltar algún gasto. Revisa la conexión en Ajustes.", 2, "ajustes")
+            l += AlertaInicio("sync-$hoy", "Más de un día sin sincronizar", "Puede faltar algún gasto. Revisa la conexión en Ajustes.", 2, "ajustes/conexion")
         }
         recordatorios.forEach { (fecha, titulo, texto) ->
             l += AlertaInicio("rec-$titulo-$fecha", titulo + if (fecha == hoy) "" else " (mañana)", texto, 4, "plan")

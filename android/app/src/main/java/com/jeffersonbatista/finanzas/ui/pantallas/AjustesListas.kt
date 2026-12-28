@@ -1,5 +1,9 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.ui.text.style.TextOverflow
+import com.jeffersonbatista.finanzas.ui.tema.colorDeCategoria
+import com.jeffersonbatista.finanzas.ui.tema.iconoCategoria
+import androidx.compose.material3.Button
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -40,8 +43,8 @@ fun TarjetaCategorias(vm: AppViewModel) {
     val config by vm.config.collectAsStateWithLifecycle()
     var editando by remember { mutableStateOf<Categoria?>(null) }
     var creando by remember { mutableStateOf(false) }
-    Tarjeta("Categorías y topes") {
-        Text("Toca una para cambiar su nombre o su tope por quincena.", style = MaterialTheme.typography.bodySmall)
+    Tarjeta {
+        Text("Toca una para cambiar su nombre o su tope por quincena.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Arrastrar sobrantes")
@@ -56,8 +59,12 @@ fun TarjetaCategorias(vm: AppViewModel) {
             )
         }
         cats.forEach { c ->
-            Row(Modifier.fillMaxWidth().clickable { editando = c }.padding(vertical = 8.dp)) {
-                Text(c.nombre, Modifier.weight(1f))
+            Row(
+                Modifier.fillMaxWidth().clickable { editando = c }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Medalla(iconoCategoria(c.id), colorDeCategoria(c.id), 36.dp)
+                Text(c.nombre, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(c.topeCentavos?.let { pesos(it, compacto = true) } ?: "Sin tope", color = MaterialTheme.colorScheme.primary)
             }
         }
@@ -77,11 +84,11 @@ private fun DialogoCategoria(c: Categoria?, cats: List<Categoria>, vm: AppViewMo
     val repetido = cats.any { it.id != c?.id && normalizar(it.nombre) == normalizar(nombre) }
     val centavos = tope.takeIf { it > 0L }
     if (borrando && c != null) {
-        AlertDialog(
+        DialogoApp(
             onDismissRequest = { borrando = false },
             title = { Text("¿Borrar ${c.nombre}?") },
             text = { Text("Sus movimientos pasarán a Otros.") },
-            confirmButton = { TextButton(onClick = { vm.borrarCategoria(c); cerrar() }) { Text("Borrar", color = MaterialTheme.colorScheme.error) } },
+            confirmButton = { Button(onClick = { vm.borrarCategoria(c); cerrar() }, colors = BotonBorrar()) { Text("Borrar") } },
             dismissButton = { TextButton(onClick = { borrando = false }) { Text("Cancelar") } },
         )
         return
@@ -102,12 +109,12 @@ private fun DialogoCategoria(c: Categoria?, cats: List<Categoria>, vm: AppViewMo
                         supportingText = { Text("Separados por comas. Sus gastos irán solos a esta categoría.") },
                     )
                 } else if (c.id != CATEGORIA_POR_DEFECTO) {
-                    TextButton(onClick = { borrando = true }) { Text("Borrar categoría", color = MaterialTheme.colorScheme.error) }
+                    Button(onClick = { borrando = true }) { Text("Borrar categoría", color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = nombre.isNotBlank() && !repetido,
                 onClick = {
                     if (c == null) vm.crearCategoria(nombre, centavos, palabras.split(','))
@@ -126,14 +133,20 @@ fun TarjetaPagosFijos(vm: AppViewModel) {
     val pagos = PagosFijos.desde(config)
     var editando by remember { mutableStateOf<PagoFijo?>(null) }
     var creando by remember { mutableStateOf(false) }
-    Tarjeta("Pagos fijos") {
+    Tarjeta {
         Text(
             "Se apartan solos de cada quincena y la app te pregunta si ya los pagaste. Las suscripciones que detecta no hace falta añadirlas.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         pagos.forEach { p ->
-            Row(Modifier.fillMaxWidth().clickable { editando = p }.padding(vertical = 8.dp)) {
-                Text("${p.nombre}, día ${p.dia}", Modifier.weight(1f))
+            Row(
+                Modifier.fillMaxWidth().clickable { editando = p }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(p.nombre, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("El ${p.dia} de cada mes", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Text(pesos(p.montoCentavos, compacto = true), color = MaterialTheme.colorScheme.primary)
             }
         }
@@ -176,7 +189,7 @@ private fun DialogoPagoFijo(p: PagoFijo?, cerrar: () -> Unit, guardar: (PagoFijo
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = nombre.isNotBlank() && centavos > 0L && d != null,
                 onClick = {
                     val id = p?.id ?: java.util.UUID.randomUUID().toString()

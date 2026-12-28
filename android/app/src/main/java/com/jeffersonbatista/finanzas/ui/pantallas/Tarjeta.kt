@@ -65,7 +65,7 @@ fun TarjetaSalida(deuda: Long, p: Presupuesto, vm: AppViewModel) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "Esto es solo para probar. El pago mensual y el interés se cambian en Ajustes → Tarjeta de crédito.",
+            "Esto es solo para probar. El pago mensual y el interés se cambian en Ajustes, en Ingresos y ahorro.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

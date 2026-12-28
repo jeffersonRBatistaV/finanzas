@@ -2,9 +2,11 @@ package com.jeffersonbatista.finanzas.dominio
 
 /** Qué hacer para que la mascota coma y crezca, con las cifras de hoy. */
 data class GuiaMascota(
-    /** Lo de hoy en una frase corta, para la tarjeta del Panel. */
+    /** Lo de hoy, con la cifra. */
     val hoy: String,
-    /** Lo que gana (o pierde) mañana según cómo va el día: "+7 🍖 · +10 XP". Null si no se puede calcular. */
+    /** Lo mismo sin cifras, para la tarjeta del Panel: el monto ya está justo debajo. */
+    val breve: String,
+    /** Lo que gana (o pierde) mañana según cómo va el día: "+7 🍖 y +10 XP". Null si no se puede calcular. */
     val efectoHoy: String?,
     val vaBien: Boolean,
     /** Qué falta del ahorro de la quincena; null si no hay ahorro que cumplir. */
@@ -39,7 +41,7 @@ object Guia {
             !l.activo -> "Pon tus cobros en Ajustes para que pueda ${if (huevo) "eclosionar" else "comer"}."
             l.pasado -> "Hoy te pasaste por ${pesosEnteros(-l.quedaHoy)}: mañana ${if (huevo) "el huevo se enfría" else "tendrá más hambre"}."
             l.quedaHoy < 100L -> "No gastes más hoy y $premio."
-            else -> "Gasta ${pesosEnteros(l.quedaHoy)} o menos en lo que queda de hoy y $premio."
+            else -> "Gasta ${pesosEnteros(l.quedaHoy)} o menos hoy y $premio."
         }
         val cambio = if (vaBien) Mascota.COMIDA_DIA - Mascota.DECAE else -Mascota.DECAE - Mascota.CASTIGO_DIA
         val comida = (m.hambre + cambio).coerceIn(0, 100) - m.hambre
@@ -47,12 +49,17 @@ object Guia {
         val efecto = listOfNotNull(
             comida.takeIf { it != 0 }?.let { if (it > 0) "+$it 🍖" else "$it 🍖" },
             xp.takeIf { it > 0 }?.let { "+$it XP" },
-        ).joinToString(" · ")
+        ).joinToString(" y ")
         val falta = m.xpDelNivel - m.xpEnNivel
         val etapa = Etapa.entries.getOrNull(m.etapa.ordinal + 1)
         val nivelEtapa = etapa?.let { Mascota.nivelDe(it) } ?: m.nivel
         return GuiaMascota(
             hoy = hoy,
+            breve = when {
+                !l.activo -> hoy
+                l.pasado -> if (huevo) "Hoy te pasaste: mañana el huevo se enfría." else "Hoy te pasaste: mañana tendrá más hambre."
+                else -> if (huevo) "Si hoy no te pasas, el huevo avanza." else "Si hoy no te pasas, mañana come."
+            },
             efectoHoy = efecto.takeIf { l.activo && it.isNotEmpty() },
             vaBien = vaBien,
             ahorro = a?.let {

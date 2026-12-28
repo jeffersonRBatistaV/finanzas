@@ -1,6 +1,9 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
-import androidx.compose.foundation.clickable
+import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pets
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -163,12 +166,7 @@ fun AjustesMascota(vm: AppViewModel) {
     val m by vm.mascota.collectAsStateWithLifecycle()
     val mascota = m ?: return
     var editando by remember { mutableStateOf(false) }
-    Tarjeta("Tu dragón") {
-        Row(Modifier.fillMaxWidth().clickable { editando = true }.padding(vertical = 6.dp)) {
-            Text("Nombre", Modifier.weight(1f))
-            Text(mascota.nombre.ifBlank { "Sin nombre" }, color = MaterialTheme.colorScheme.primary)
-        }
-    }
+    Opcion(Icons.Filled.Pets, Color(0xFFB41E28), "Tu dragón", mascota.nombre.ifBlank { "Aún sin nombre" }) { editando = true }
     if (editando) {
         var texto by remember { mutableStateOf(mascota.nombre) }
         val limpio = texto.trim()
@@ -181,7 +179,7 @@ fun AjustesMascota(vm: AppViewModel) {
                 )
             },
             confirmButton = {
-                TextButton(enabled = limpio.isNotEmpty(), onClick = { vm.nombrarMascota(limpio); editando = false }) { Text("Guardar") }
+                Button(enabled = limpio.isNotEmpty(), onClick = { vm.nombrarMascota(limpio); editando = false }) { Text("Guardar") }
             },
             dismissButton = { TextButton(onClick = { editando = false }) { Text("Cancelar") } },
         )

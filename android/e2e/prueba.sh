@@ -85,7 +85,7 @@ captura 01-bienvenida
 TAM=$(adb shell wm size | tail -1 | sed 's/.*: //')
 ANCHO=${TAM%x*}
 ALTO=${TAM#*x}
-for _ in 1 2 3 4; do adb shell input swipe $((ANCHO / 2)) $((ALTO * 4 / 5)) $((ANCHO / 2)) $((ALTO / 5)) 300; sleep 1; done
+for _ in 1 2 3; do adb shell input swipe $((ANCHO / 2)) $((ALTO * 3 / 5)) $((ANCHO / 2)) $((ALTO / 5)) 300; sleep 1; done
 captura 01b-bienvenida-abajo
 tocar_texto "Ahora no"
 sleep 3
@@ -121,6 +121,10 @@ tocar_texto "Entendido" && sleep 1 || true
 
 # Modal de alertas: un gasto que pasa el tope de combustible (4,750) debe avisar al abrir, una sola vez
 ir ajustes 10-ajustes-arriba
+ir ajustes/permisos 10b-permisos
+ir ajustes/conexion 10c-conexion
+ir ajustes/privacidad 10d-privacidad
+ir ajustes/pagos 10e-pagos
 ir anotar 11-anotar-vacio
 tocar_texto "Monto (RD" && sleep 1 && adb shell input text 5000
 tocar_texto "Comercio" && sleep 1 && adb shell input text SHELL
@@ -145,7 +149,8 @@ ir movimientos 03-movimientos
 ir analisis 04-analisis
 ir plan 05-plan
 ir ajustes 06-ajustes
-# Crear una categoría (hay que bajar hasta su tarjeta)
+# Crear una categoría
+ir ajustes/categorias 06a-categorias-arriba
 bajar_hasta "Nueva categor"
 captura 06b-categorias
 tocar_texto "Nueva categor"
@@ -199,11 +204,14 @@ cerrar_avisos() {
   done
 }
 abrir
-ir ajustes 20-ajustes
+ir ajustes/dinero 20-ajustes-dinero
 poner_cobro "Cobro del 15"
 poner_cobro "Cobro del 30"
 # La calculadora de arriba ya muestra el efecto; nada se guarda hasta tocar "Guardar cambios"
 captura 39-calculadora-probando
+ir ajustes 39b-ajustes-sin-guardar
+ver_texto "sin guardar" || { echo "Se perdió lo que se estaba probando"; exit 1; }
+ir ajustes/dinero 39c-dinero-de-vuelta
 tocar_texto "Guardar cambios" || { echo "No salió Guardar cambios"; exit 1; }
 sleep 2
 captura 40-calculadora-guardada
@@ -267,9 +275,24 @@ if tocar_texto 'content-desc="Notificaciones'; then
   sleep 1
 fi
 ir movimientos 31-movimientos-normal
+# El detalle de un movimiento
+tocar_texto "Shell" || { echo "No está el gasto anotado"; exit 1; }
+sleep 1
+captura 31b-detalle-movimiento
+adb shell input keyevent KEYCODE_BACK
+sleep 1
 ir analisis 32-analisis-normal
 ir plan 33-plan-normal
+# El botón del centro abre el registro desde cualquier pestaña
+tocar_texto 'content-desc="Anotar"' || { echo "No está el botón de anotar"; exit 1; }
+sleep 2
+captura 33b-anotar-normal
+ver_texto "Shell" || { echo "No sugirió el comercio usado"; exit 1; }
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+if ver_texto "Categoría (si no"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
 ir ajustes 34-ajustes-normal
+ir ajustes/dinero 34b-dinero-normal
 ir chat 35-chat-normal
 adb shell wm size reset
 adb shell wm density reset

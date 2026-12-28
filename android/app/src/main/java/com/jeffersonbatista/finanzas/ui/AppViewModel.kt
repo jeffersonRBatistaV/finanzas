@@ -63,7 +63,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableStateMapOf
+import com.jeffersonbatista.finanzas.dominio.ComercioUsado
+import com.jeffersonbatista.finanzas.dominio.Sugerencias
+import com.jeffersonbatista.finanzas.ui.pantallas.Borrador
 import java.time.LocalDate
 
 /** Todo lo que muestra la pantalla Análisis. */
@@ -140,6 +146,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }.shareIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), replay = 1)
 
     val resumen: StateFlow<ResumenPanel?> = combine(foto, _quincena, _hoy) { f, q, hoy -> f.resumen(hoy, q) }.estado(null)
+
+    /** Donde ya has gastado, para anotar con un toque. */
+    val comercios: StateFlow<List<ComercioUsado>> = repo.transacciones.map { Sugerencias.comercios(it) }
+        .flowOn(kotlinx.coroutines.Dispatchers.Default).estado(emptyList())
+
+    /** Lo que se prueba en Ajustes sin guardar. Vive aquí para no perderlo al cambiar de pantalla. */
+    val borrador = Borrador(mutableStateMapOf(), mutableStateMapOf())
 
     /** Límite de gasto de hoy (siempre de la quincena actual). */
     val limite: StateFlow<EstadoLimite?> = combine(foto, _hoy) { f, hoy -> f.limite(hoy) }.estado(null)

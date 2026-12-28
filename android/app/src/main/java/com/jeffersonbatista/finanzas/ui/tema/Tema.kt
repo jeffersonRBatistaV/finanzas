@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.sp
 import com.jeffersonbatista.finanzas.R
 import com.jeffersonbatista.finanzas.dominio.Nivel
@@ -74,10 +75,10 @@ object ColoresNivel {
 }
 
 @OptIn(ExperimentalTextApi::class)
-private fun bricolage(peso: Int, ancho: Float = 100f) = Font(
+private fun bricolage(peso: Int, ancho: Float = 100f, optico: Float = 16f) = Font(
     R.font.bricolage_grotesque,
     weight = FontWeight(peso),
-    variationSettings = FontVariation.Settings(FontVariation.weight(peso), FontVariation.width(ancho)),
+    variationSettings = FontVariation.Settings(FontVariation.weight(peso), FontVariation.width(ancho), FontVariation.Setting("opsz", optico)),
 )
 
 @OptIn(ExperimentalTextApi::class)
@@ -89,12 +90,15 @@ private fun publicSans(peso: Int) = Font(
 
 val Bricolage = FontFamily(bricolage(500), bricolage(600), bricolage(700))
 
-/** Estrecha, como la cifra de un billete: solo para la cifra principal. */
-val BricolageEstrecha = FontFamily(bricolage(700, 75f))
+/**
+ * El archivo trae por defecto el corte de cartel (96): sin pedir el tamaño óptico, los números chicos se pegan.
+ * Estrecha, como la cifra de un billete: solo para la cifra principal.
+ */
+val BricolageEstrecha = FontFamily(bricolage(700, 82f, 40f))
 private val PublicSans = FontFamily(publicSans(400), publicSans(500), publicSans(600), publicSans(700))
 
-private fun TextStyle.titulo() = copy(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold)
-private fun TextStyle.texto() = copy(fontFamily = PublicSans, letterSpacing = 0.sp)
+private fun TextStyle.titulo() = copy(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, lineBreak = LineBreak.Heading)
+private fun TextStyle.texto() = copy(fontFamily = PublicSans, letterSpacing = 0.sp, lineBreak = LineBreak.Paragraph)
 
 private val Letras = Typography().let { t ->
     Typography(

@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui.mascota
 
+import com.jeffersonbatista.finanzas.ui.pantallas.Esqueleto
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,8 +49,8 @@ private val ROJO_XP = Color(0xFFB41E28)
 fun PantallaMascota(vm: AppViewModel, padding: PaddingValues) {
     val m by vm.mascota.collectAsStateWithLifecycle()
     val g by vm.guiaMascota.collectAsStateWithLifecycle()
-    val mascota = m ?: return
-    val guia = g ?: return
+    val mascota = m ?: return Esqueleto(padding)
+    val guia = g ?: return Esqueleto(padding)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -61,14 +62,14 @@ fun PantallaMascota(vm: AppViewModel, padding: PaddingValues) {
                 Dragon(mascota, Modifier.fillMaxWidth().height(320.dp), girable = true, siempre = true)
                 Text(mascota.nombre.ifBlank { if (mascota.etapa == Etapa.HUEVO) "Huevo" else "Tu dragón" }, style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "${mascota.etapa.titulo} · Nivel ${mascota.nivel} · nació el ${fechaCorta(mascota.nacio)}",
+                    "${mascota.etapa.titulo} de nivel ${mascota.nivel}, desde el ${fechaCorta(mascota.nacio)}",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
         item { TarjetaHoy(mascota, guia) }
         item { TarjetaNivel(mascota, guia) }
-        item { TarjetaRacha(guia) }
+        item { TarjetaRacha(mascota, guia) }
         item { TarjetaCamino(mascota, guia) }
         item { TarjetaEventos(mascota) }
     }
@@ -99,7 +100,8 @@ private fun TarjetaNivel(m: EstadoMascota, g: GuiaMascota) = Tarjeta("Para subir
 }
 
 @Composable
-private fun TarjetaRacha(g: GuiaMascota) = Tarjeta("Racha: ${Guia.dias(g.racha)}") {
+private fun TarjetaRacha(m: EstadoMascota, g: GuiaMascota) = Tarjeta("Días buenos con ${m.nombre.ifBlank { "tu mascota" }}") {
+    Text("${g.racha} seguidos desde que nació", style = MaterialTheme.typography.labelLarge)
     val llenos = Mascota.DIAS_RACHA - g.faltanRacha
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         repeat(Mascota.DIAS_RACHA) { i ->

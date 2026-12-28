@@ -1,5 +1,13 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.Button
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import com.jeffersonbatista.finanzas.ui.tema.colorDeCategoria
+import com.jeffersonbatista.finanzas.ui.tema.iconoCategoria
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +45,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffersonbatista.finanzas.dominio.Compromiso
@@ -71,16 +78,19 @@ fun PantallaPanel(vm: AppViewModel, ir: (String) -> Unit, padding: PaddingValues
     val limite by vm.limite.collectAsStateWithLifecycle()
     val compromisos by vm.compromisos.collectAsStateWithLifecycle()
     val config by vm.config.collectAsStateWithLifecycle()
-    val resumen = r ?: return
+    // Si te quedaste viendo otra quincena en Movimientos, el Panel siempre habla de la de hoy
+    LaunchedEffect(Unit) { vm.quincenaActual() }
+    val resumen = r ?: return Esqueleto(padding)
     val hoy = LocalDate.now()
 
+    Refrescable(vm, padding.calculateTopPadding()) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 88.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { com.jeffersonbatista.finanzas.ui.mascota.TarjetaMascota(vm) { ir("mascota") } }
-        item { TarjetaPrincipal(resumen, limite?.takeIf { it.activo && resumen.quincena.contiene(hoy) }, compromisos, estado) }
+        item { TarjetaPrincipal(resumen, limite?.takeIf { it.activo && resumen.quincena.contiene(hoy) }, compromisos, estado, ir) }
         if (resumen.sinCategoria > 0) {
             item {
                 Row(
@@ -96,9 +106,12 @@ fun PantallaPanel(vm: AppViewModel, ir: (String) -> Unit, padding: PaddingValues
             }
         }
         item {
-            Tarjeta("Topes de la quincena") {
+            Tarjeta("Topes de la quincena", accion = "Editar", alAccionar = { ir("ajustes/categorias") }) {
+                // Primero lo que está más cerca de pasarse
                 val visibles = resumen.categorias.filter { it.categoria.topeCentavos != null || it.gastadoCentavos > 0L }
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) { visibles.forEach { FilaTope(it) } }
+                    .sortedByDescending { it.porcentaje ?: 0.0 }
+                if (visibles.isEmpty()) Text("Ponle un tope a una categoría para que la app te avise antes de pasarte.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) { visibles.forEach { FilaTope(it) } }
             }
         }
         item { TarjetaConsejos(consejos, hoy) { ir("analisis") } }
@@ -110,10 +123,11 @@ fun PantallaPanel(vm: AppViewModel, ir: (String) -> Unit, padding: PaddingValues
             }
         }
     }
+    }
 }
 
 @Composable
-private fun TarjetaPrincipal(r: ResumenPanel, l: EstadoLimite?, compromisos: List<Compromiso>, estado: String) {
+private fun TarjetaPrincipal(r: ResumenPanel, l: EstadoLimite?, compromisos: List<Compromiso>, estado: String, ir: (String) -> Unit) {
     var detalle by rememberSaveable { mutableStateOf(false) }
     val cobro = diaSemana(r.quincena.fin.plusDays(1))
     val sinIngresos = r.ingreso + r.ingresosExtra == 0L
@@ -145,8 +159,13 @@ private fun TarjetaPrincipal(r: ResumenPanel, l: EstadoLimite?, compromisos: Lis
             if (l != null) {
                 listOfNotNull(
                     "Mañana podrás gastar ${pesosEnteros(l.limiteManana)}.".takeIf { l.pasado && l.diasRestantes > 1 },
-                    "Llevas ${l.racha} días seguidos dentro del límite.".takeIf { l.racha > 1 && !l.pasado },
-                    "Has guardado ${pesosEnteros(l.alcancia)} por gastar menos.".takeIf { l.alcancia >= 100L },
+                    when {
+                        l.pasado -> null
+                        l.racha > 1 && l.alcancia >= 100L -> "Llevas ${l.racha} días seguidos dentro del límite y has guardado ${pesosEnteros(l.alcancia)}."
+                        l.racha > 1 -> "Llevas ${l.racha} días seguidos dentro del límite."
+                        l.alcancia >= 100L -> "Has guardado ${pesosEnteros(l.alcancia)} por gastar menos."
+                        else -> null
+                    },
                 ).forEach {
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = if (l.pasado) ColoresNivel.excedido else ColoresNivel.ok)
                 }
@@ -172,9 +191,10 @@ private fun TarjetaPrincipal(r: ResumenPanel, l: EstadoLimite?, compromisos: Lis
             }
             if (r.ingreso == 0L) {
                 Text(
-                    "Pon tus cobros en Ajustes para saber cuánto puedes gastar cada día.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    "Con tus cobros la app calcula cuánto puedes gastar cada día.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Button(onClick = { ir("ajustes/dinero") }, modifier = Modifier.fillMaxWidth()) { Text("Poner mis cobros") }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(estado, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -194,7 +214,7 @@ private fun CifraGrande(centavos: Long, color: Color) {
     val numero = pesosEnteros(centavos).removePrefix("RD$")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val medidor = rememberTextMeasurer()
-        val base = TextStyle(fontFamily = BricolageEstrecha, fontWeight = FontWeight.Bold, letterSpacing = (-0.03).em)
+        val base = TextStyle(fontFamily = BricolageEstrecha, fontWeight = FontWeight.Bold)
         val libre = with(LocalDensity.current) { (maxWidth - 56.dp).roundToPx() }
         val tamano = remember(numero, libre) {
             (64 downTo 28 step 4).firstOrNull { medidor.measure(numero, base.copy(fontSize = it.sp), softWrap = false).size.width <= libre } ?: 28
@@ -226,37 +246,46 @@ private fun Dato(nombre: String, valor: String, modifier: Modifier) {
 
 @Composable
 private fun FilaTope(e: EstadoCategoria) {
-    val color = ColoresNivel.de(e.nivel)
     val tope = e.categoria.topeCentavos
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(e.categoria.nombre, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                if (tope != null) "${pesosEnteros(e.gastadoCentavos)} de ${pesosEnteros(tope)}" else pesosEnteros(e.gastadoCentavos),
-                fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-            )
-        }
-        if (tope != null) {
-            BarraFina(((e.porcentaje ?: 0.0) / 100).toFloat(), color)
-            val queda = tope - e.gastadoCentavos
-            Text(
-                when {
-                    queda < 0L -> "Te pasaste por ${pesosEnteros(-queda)}"
-                    queda == 0L -> "Llegaste al tope"
-                    else -> "Quedan ${pesosEnteros(queda)}"
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = if (e.nivel == Nivel.EXCEDIDO) color else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val suave = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Medalla(iconoCategoria(e.categoria.id), colorDeCategoria(e.categoria.id))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    e.categoria.nombre, Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(pesosEnteros(e.gastadoCentavos), fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, maxLines = 1)
+            }
+            if (tope != null) {
+                BarraFina(((e.porcentaje ?: 0.0) / 100).toFloat(), ColoresNivel.de(e.nivel))
+                val queda = tope - e.gastadoCentavos
+                Row(Modifier.fillMaxWidth()) {
+                    Text(
+                        when {
+                            queda < 0L -> "Te pasaste por ${pesosEnteros(-queda)}"
+                            queda == 0L -> "Llegaste al tope"
+                            else -> "Quedan ${pesosEnteros(queda)}"
+                        },
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
+                        color = if (e.nivel == Nivel.OK) suave else ColoresNivel.de(e.nivel),
+                    )
+                    Text("de ${pesosEnteros(tope)}", style = MaterialTheme.typography.bodySmall, color = suave)
+                }
+            } else {
+                Text("Sin tope", style = MaterialTheme.typography.bodySmall, color = suave)
+            }
         }
     }
 }
 
-/** Barra de progreso de 4 dp. */
+/** Barra de progreso. Se mueve cuando el valor cambia, no al entrar. */
 @Composable
-fun BarraFina(progreso: Float, color: Color) {
-    Box(Modifier.fillMaxWidth().height(4.dp).background(Pista, CircleShape)) {
-        Box(Modifier.fillMaxWidth(progreso.coerceIn(0f, 1f)).fillMaxHeight().background(color, CircleShape))
+fun BarraFina(progreso: Float, color: Color, alto: Dp = 6.dp) {
+    val lleno by animateFloatAsState(progreso.coerceIn(0f, 1f), tween(500), label = "barra")
+    Box(Modifier.fillMaxWidth().height(alto).background(Pista, CircleShape)) {
+        Box(Modifier.fillMaxWidth(lleno).fillMaxHeight().background(color, CircleShape))
     }
 }
 

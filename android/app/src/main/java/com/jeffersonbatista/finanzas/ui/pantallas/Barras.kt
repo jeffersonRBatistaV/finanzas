@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.material3.Button
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -64,7 +65,7 @@ fun BarraMonto(
             title = { Text(etiqueta) },
             text = { CampoMonto(texto, { texto = it }) },
             confirmButton = {
-                TextButton(enabled = c != null, onClick = { alCambiar(c!!); escribiendo = false }) { Text("Listo") }
+                Button(enabled = c != null, onClick = { alCambiar(c!!); escribiendo = false }) { Text("Listo") }
             },
             dismissButton = { TextButton(onClick = { escribiendo = false }) { Text("Cancelar") } },
         )
@@ -106,7 +107,7 @@ fun BarraNumero(
                 )
             },
             confirmButton = {
-                TextButton(enabled = valido, onClick = { alCambiar(v!!); escribiendo = false }) { Text("Listo") }
+                Button(enabled = valido, onClick = { alCambiar(v!!); escribiendo = false }) { Text("Listo") }
             },
             dismissButton = { TextButton(onClick = { escribiendo = false }) { Text("Cancelar") } },
         )

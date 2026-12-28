@@ -35,14 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Paleta para categorías: tonos de mar, sol y tierra, distinguibles entre sí. */
-val PALETA = listOf(
-    Color(0xFF2E6F9E), Color(0xFFE0A93A), Color(0xFF4EA08C), Color(0xFFB5543F),
-    Color(0xFF16283A), Color(0xFF8A9A3B), Color(0xFF8FB8D6), Color(0xFF8C6A4F),
-)
-
-fun colorCategoria(indice: Int): Color = PALETA[indice.mod(PALETA.size)]
-
 data class Porcion(val etiqueta: String, val valor: Long, val color: Color)
 
 @Composable

@@ -1,5 +1,18 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.LocalGasStation
+import androidx.compose.material.icons.filled.PieChart
+import androidx.compose.material.icons.filled.Today
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import com.jeffersonbatista.finanzas.ui.tema.Pista
 import android.app.Activity
 import android.content.Intent
 import android.speech.RecognizerIntent
@@ -31,7 +44,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,10 +68,10 @@ import com.jeffersonbatista.finanzas.ui.tema.Tinta
 import com.jeffersonbatista.finanzas.ui.tema.vidrio
 
 private val SUGERENCIAS = listOf(
-    "¿Cuánto puedo gastar hoy?",
-    "¿En qué he gastado más esta quincena?",
-    "¿Cómo voy con mis metas?",
-    "Anota 500 de gasolina",
+    Icons.Filled.Today to "¿Cuánto puedo gastar hoy?",
+    Icons.Filled.PieChart to "¿En qué he gastado más esta quincena?",
+    Icons.Filled.Flag to "¿Cómo voy con mis metas?",
+    Icons.Filled.LocalGasStation to "Anota 500 de gasolina",
 )
 
 @Composable
@@ -81,12 +93,14 @@ fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
     }
 
     Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                restantes?.let { "Te quedan $it mensajes hoy" } ?: "Pregúntame lo que sea de tus finanzas",
-                Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (mensajes.isNotEmpty()) TextButton(onClick = { vm.nuevaConversacion() }, enabled = !pensando) { Text("Nueva conversación") }
+        if (mensajes.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().padding(start = 22.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    restantes?.let { if (it == 1) "Te queda 1 mensaje hoy" else "Te quedan $it mensajes hoy" }.orEmpty(),
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { vm.nuevaConversacion() }, enabled = !pensando) { Text("Nueva conversación") }
+            }
         }
         LazyColumn(
             Modifier.weight(1f).fillMaxWidth(),
@@ -96,13 +110,24 @@ fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
         ) {
             if (visibles.isEmpty()) {
                 item {
-                    Column(Modifier.fillMaxWidth().vidrio().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Hola. Conozco tus movimientos, topes, metas y pagos.", style = MaterialTheme.typography.titleMedium)
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Pregúntame por tu dinero", Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.headlineSmall)
                         Text(
-                            "Puedo responder preguntas y hacer cambios por ti, como anotar un gasto o crear una meta. Antes de cambiar algo te pido que lo confirmes.",
-                            style = MaterialTheme.typography.bodyMedium,
+                            "Conozco tus movimientos, topes, metas y pagos. También anoto y cambio cosas por ti, y siempre te pido confirmar antes.",
+                            Modifier.padding(horizontal = 6.dp),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        SUGERENCIAS.forEach { s -> SuggestionChip(onClick = { vm.enviarChat(s) }, label = { Text(s) }) }
+                        Column(Modifier.fillMaxWidth().padding(top = 6.dp).vidrio().padding(vertical = 4.dp)) {
+                            SUGERENCIAS.forEach { (icono, s) ->
+                                Row(
+                                    Modifier.fillMaxWidth().clickable { vm.enviarChat(s) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Medalla(icono, MaterialTheme.colorScheme.primary, 36.dp)
+                                    Text(s, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -116,27 +141,46 @@ fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
                     }
                 }
             }
-            if (pensando) item { Text("Pensando…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (pensando) {
+                item {
+                    Row(
+                        Modifier.vidrio(18.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text("Mirando tus cuentas…", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
         }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
                 texto, { texto = it }, Modifier.weight(1f).testTag("chat-texto"),
-                placeholder = { Text("Escribe o dicta…") }, maxLines = 4, shape = RoundedCornerShape(20.dp),
+                placeholder = { Text("Escribe o dicta", maxLines = 1) }, maxLines = 4, shape = RoundedCornerShape(26.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedContainerColor = Color.White.copy(alpha = 0.5f),
+                    focusedContainerColor = Color.White.copy(alpha = 0.75f),
+                    unfocusedBorderColor = Color.White.copy(alpha = 0.9f),
+                ),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                trailingIcon = {
+                    IconButton(onClick = {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-DO")
+                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Dime qué necesitas")
+                        runCatching { dictado.launch(intent) }
+                    }) { Icon(Icons.Filled.Mic, "Dictar") }
+                },
             )
-            IconButton(onClick = {
-                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-DO")
-                    .putExtra(RecognizerIntent.EXTRA_PROMPT, "Dime qué necesitas")
-                runCatching { dictado.launch(intent) }
-            }) { Icon(Icons.Filled.Mic, "Dictar") }
-            IconButton(onClick = { vm.enviarChat(texto); texto = "" }, enabled = texto.isNotBlank() && !pensando) {
-                Icon(Icons.AutoMirrored.Filled.Send, "Enviar")
-            }
+            FilledIconButton(
+                onClick = { vm.enviarChat(texto); texto = "" }, enabled = texto.isNotBlank() && !pensando, modifier = Modifier.size(52.dp),
+                colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = Pista),
+            ) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar") }
         }
     }
 }

@@ -1,5 +1,28 @@
 package com.jeffersonbatista.finanzas
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.Chat
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.jeffersonbatista.finanzas.ui.pantallas.SECCIONES_AJUSTES
+import com.jeffersonbatista.finanzas.ui.pantallas.SeccionAjustes
+import com.jeffersonbatista.finanzas.ui.tema.Papel
 import android.Manifest
 import android.content.Intent
 import android.os.Build
@@ -20,9 +43,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -38,10 +59,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
@@ -88,15 +106,23 @@ import dev.chrisbanes.haze.hazeEffect
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.flow.MutableStateFlow
 
-private data class Destino(val ruta: String, val nombre: String)
+private data class Destino(val ruta: String, val nombre: String, val activo: ImageVector, val reposo: ImageVector)
 
 private val DESTINOS = listOf(
-    Destino("panel", "Panel"),
-    Destino("movimientos", "Movimientos"),
-    Destino("plan", "Metas"),
-    Destino("chat", "Chat"),
-    Destino("ajustes", "Ajustes"),
+    Destino("panel", "Panel", Icons.Filled.Home, Icons.Outlined.Home),
+    Destino("movimientos", "Movimientos", Icons.AutoMirrored.Filled.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
+    Destino("plan", "Metas", Icons.Filled.Flag, Icons.Outlined.Flag),
+    Destino("chat", "Chat", Icons.AutoMirrored.Filled.Chat, Icons.AutoMirrored.Outlined.Chat),
 )
+
+private val PESTANAS = DESTINOS.map { it.ruta }.toSet()
+
+/** Pantallas que se abren encima de una pestaña y tienen flecha para volver. */
+private val TITULOS = mapOf(
+    "analisis" to "Análisis",
+    "mascota" to "Mascota",
+    "ajustes" to "Ajustes",
+) + SECCIONES_AJUSTES
 
 class MainActivity : FragmentActivity() {
     private val vm: AppViewModel by viewModels()
@@ -208,13 +234,24 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
     val pedido by destinoPedido.collectAsStateWithLifecycle()
     val cats by vm.categorias.collectAsStateWithLifecycle()
     val limite by vm.limite.collectAsStateWithLifecycle()
+    val comercios by vm.comercios.collectAsStateWithLifecycle()
     var registrando by rememberSaveable { mutableStateOf(false) }
     var viendoNotificaciones by rememberSaveable { mutableStateOf(false) }
 
-    fun ir(destino: String) = nav.navigate(destino) {
-        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    fun ir(destino: String) {
+        fun encima() = nav.currentDestination?.route.let { it != null && it !in PESTANAS }
+        // Lo abierto encima se cierra: la pestaña no debe recordarlo al volver
+        while (encima() && nav.popBackStack()) Unit
+        if (destino in PESTANAS) {
+            nav.navigate(destino) {
+                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        } else {
+            if (destino.startsWith("ajustes/")) nav.navigate("ajustes")
+            if (destino in TITULOS) nav.navigate(destino)
+        }
     }
 
     val borrado by vm.deshacer.collectAsStateWithLifecycle()
@@ -255,16 +292,12 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                 modifier = Modifier.hazeEffect(haze, VidrioBarra),
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
                 title = {
-                    when (ruta) {
-                        "panel" -> TituloBarra("Quincena del ${rango(q)}", rango(q))
-                        "analisis" -> TituloBarra("Análisis")
-                        "mascota" -> TituloBarra("Mascota")
-                        else -> TituloBarra(DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas")
-                    }
+                    if (ruta == "panel") TituloBarra("Quincena del ${rango(q)}", rango(q))
+                    else TituloBarra(TITULOS[ruta] ?: DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas")
                 },
                 navigationIcon = {
-                    if (ruta == "analisis" || ruta == "mascota") {
-                        IconButton(onClick = { ir("panel") }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver al Panel") }
+                    if (ruta !in PESTANAS) {
+                        IconButton(onClick = { nav.popBackStack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") }
                     }
                 },
                 actions = {
@@ -273,34 +306,42 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                     IconButton(onClick = { vm.alternarPrivacidad() }) {
                         Icon(if (oculto) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, if (oculto) "Mostrar montos" else "Ocultar montos")
                     }
-                    IconButton(onClick = { vm.sincronizarAhora() }) { Icon(Icons.Filled.Sync, "Sincronizar") }
+                    if (!ruta.startsWith("ajustes")) {
+                        IconButton(onClick = { ir("ajustes") }) { Icon(Icons.Filled.Settings, "Ajustes") }
+                    }
                 },
             )
         },
-        bottomBar = { BarraInferior(if (ruta == "analisis" || ruta == "mascota") "panel" else ruta, Modifier.hazeEffect(haze, VidrioBarra)) { ir(it) } },
-        floatingActionButton = {
-            if (ruta == "panel" || ruta == "movimientos") {
-                ExtendedFloatingActionButton(
-                    onClick = { registrando = true },
-                    shape = CircleShape,
-                    containerColor = Tinta,
-                    contentColor = Color(0xFFF4F6F2),
-                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-                ) { Text("+ Anotar", fontWeight = FontWeight.SemiBold) }
-            }
+        bottomBar = {
+            BarraInferior(
+                when (ruta) { "analisis", "mascota" -> "panel"; else -> ruta },
+                Modifier.hazeEffect(haze, VidrioBarra), anotar = { registrando = true },
+            ) { ir(it) }
         },
         snackbarHost = { SnackbarHost(snack) },
     ) { padding ->
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
             FondoCaribe()
-            NavHost(nav, startDestination = "panel") {
+            // Las pestañas se funden; lo que se abre encima entra desde el lado y se va por donde vino
+            NavHost(
+                nav, startDestination = "panel",
+                enterTransition = {
+                    if (targetState.destination.route in PESTANAS) fadeIn(tween(180)) else slideInHorizontally(tween(260)) { it / 5 } + fadeIn(tween(200))
+                },
+                exitTransition = { fadeOut(tween(120)) },
+                popEnterTransition = { fadeIn(tween(180)) },
+                popExitTransition = {
+                    if (initialState.destination.route in PESTANAS) fadeOut(tween(120)) else slideOutHorizontally(tween(220)) { it / 5 } + fadeOut(tween(160))
+                },
+            ) {
                 composable("panel") { PantallaPanel(vm, { ir(it) }, padding) }
                 composable("movimientos") { PantallaMovimientos(vm, padding) }
                 composable("analisis") { PantallaAnalisis(vm, padding) }
                 composable("mascota") { com.jeffersonbatista.finanzas.ui.mascota.PantallaMascota(vm, padding) }
                 composable("plan") { PantallaPlan(vm, padding) }
                 composable("chat") { com.jeffersonbatista.finanzas.ui.pantallas.PantallaChat(vm, padding) }
-                composable("ajustes") { PantallaAjustes(vm, padding, pedirPermisoNotif) }
+                composable("ajustes") { PantallaAjustes(vm, padding) { nav.navigate(it) { launchSingleTop = true } } }
+                SECCIONES_AJUSTES.keys.forEach { r -> composable(r) { SeccionAjustes(r, vm, padding, pedirPermisoNotif) } }
             }
         }
     }
@@ -316,34 +357,43 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
         }
     }
     if (registrando) {
-        DialogoRegistro(cats, cerrar = { registrando = false }, limite = limite) { tipo, monto, fecha, comercio, cat, nota ->
+        DialogoRegistro(cats, cerrar = { registrando = false }, limite = limite, comercios = comercios) { tipo, monto, fecha, comercio, cat, nota ->
             vm.anotar(tipo, monto, fecha, comercio, cat, nota)
         }
     }
 }
 
-/** Barra de vidrio: solo nombres, con una rayita bajo la pestaña activa. */
+/** Barra de vidrio con las pestañas y, al centro, lo que más se hace: anotar. */
 @Composable
-private fun BarraInferior(activa: String, modifier: Modifier, ir: (String) -> Unit) {
+private fun BarraInferior(activa: String, modifier: Modifier, anotar: () -> Unit, ir: (String) -> Unit) {
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.9f)))
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(60.dp)) {
-            DESTINOS.forEach { d ->
-                val es = activa == d.ruta
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().selectable(selected = es, role = Role.Tab) { ir(d.ruta) },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        d.nombre, maxLines = 1, softWrap = false, fontSize = 11.sp, letterSpacing = (-0.3).sp,
-                        fontWeight = if (es) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (es) Tinta else TintaSuave,
-                    )
-                    Box(Modifier.padding(top = 5.dp).size(22.dp, 3.dp).background(if (es) Mar else Color.Transparent, CircleShape))
-                }
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+            DESTINOS.take(2).forEach { Pestana(it, activa == it.ruta, ir) }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                FilledIconButton(
+                    onClick = anotar, modifier = Modifier.size(52.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Tinta, contentColor = Papel),
+                ) { Icon(Icons.Filled.Add, "Anotar", Modifier.size(28.dp)) }
             }
+            DESTINOS.drop(2).forEach { Pestana(it, activa == it.ruta, ir) }
         }
+    }
+}
+
+@Composable
+private fun RowScope.Pestana(d: Destino, es: Boolean, ir: (String) -> Unit) {
+    val color by animateColorAsState(if (es) Mar else TintaSuave, label = "pestaña")
+    Column(
+        Modifier.weight(1f).fillMaxHeight().selectable(selected = es, role = Role.Tab) { ir(d.ruta) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+    ) {
+        Icon(if (es) d.activo else d.reposo, null, Modifier.size(24.dp), tint = color)
+        Text(
+            d.nombre, maxLines = 1, softWrap = false, fontSize = 11.sp, letterSpacing = (-0.2).sp, lineHeight = 14.sp,
+            fontWeight = if (es) FontWeight.SemiBold else FontWeight.Medium, color = color,
+        )
     }
 }
 
@@ -353,8 +403,8 @@ private fun PantallaBloqueo(desbloquear: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) {
         Box(contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(8.dp))
-                Text("Finanzas está bloqueada", style = MaterialTheme.typography.titleMedium)
+                com.jeffersonbatista.finanzas.ui.pantallas.Medalla(Icons.Filled.Lock, Mar, 72.dp)
+                Text("Finanzas está bloqueada", style = MaterialTheme.typography.titleLarge)
                 Button(onClick = desbloquear) { Text("Desbloquear") }
             }
         }

@@ -1,9 +1,12 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
@@ -44,7 +47,7 @@ private val LARGA = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", ES)
 fun fechaCorta(d: LocalDate): String = d.format(CORTA).replace(".", "")
 
 /** "lunes 15" */
-fun diaSemana(d: LocalDate): String = d.format(DIA_SEMANA)
+fun diaSemana(d: LocalDate): String = d.format(DIA_SEMANA).replace(' ', '\u00a0')
 
 /** "30 nov al 14 dic" */
 fun rango(q: Quincena): String = "${fechaCorta(q.inicio)} al ${fechaCorta(q.fin)}"
@@ -52,9 +55,19 @@ fun rango(q: Quincena): String = "${fechaCorta(q.inicio)} al ${fechaCorta(q.fin)
 fun fechaLarga(d: LocalDate): String = d.format(LARGA).replaceFirstChar { it.uppercase() }
 
 @Composable
-fun Tarjeta(titulo: String? = null, modifier: Modifier = Modifier, contenido: @Composable () -> Unit) {
+fun Tarjeta(titulo: String? = null, modifier: Modifier = Modifier, accion: String? = null, alAccionar: () -> Unit = {}, contenido: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth().vidrio().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (titulo != null) Text(titulo, style = MaterialTheme.typography.titleMedium)
+        if (titulo != null) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                if (accion != null) {
+                    Text(
+                        accion, Modifier.clickable(onClick = alAccionar).padding(start = 12.dp, top = 6.dp, bottom = 6.dp),
+                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+        }
         contenido()
     }
 }
@@ -63,6 +76,7 @@ fun Tarjeta(titulo: String? = null, modifier: Modifier = Modifier, contenido: @C
  * Diálogo para formularios. El de Material deja los botones detrás del teclado en pantallas pequeñas;
  * este se encoge para quedar siempre encima. Un contenido largo debe traer su propio desplazamiento.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DialogoApp(
     onDismissRequest: () -> Unit,
@@ -74,7 +88,7 @@ fun DialogoApp(
     Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
             Surface(
-                Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(24.dp),
+                Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Column(Modifier.padding(start = 22.dp, end = 22.dp, top = 20.dp, bottom = 10.dp)) {
@@ -82,7 +96,11 @@ fun DialogoApp(
                     Box(Modifier.weight(1f, fill = false).padding(top = 12.dp, bottom = 6.dp)) {
                         ProvideTextStyle(MaterialTheme.typography.bodyMedium) { text() }
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    // Si los dos botones no caben en una línea, el principal baja
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    ) {
                         dismissButton?.invoke()
                         confirmButton()
                     }

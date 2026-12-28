@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffersonbatista.finanzas.notif.Bandeja
 import com.jeffersonbatista.finanzas.ui.AppViewModel
-import com.jeffersonbatista.finanzas.ui.tema.ColoresNivel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -72,18 +71,16 @@ fun HojaNotificaciones(vm: AppViewModel, cerrar: () -> Unit, ir: (String) -> Uni
             item { Text("Notificaciones", style = MaterialTheme.typography.titleLarge) }
             if (alertas.isEmpty() && historial.isEmpty()) {
                 item {
-                    Text(
-                        "Nada por ahora. Aquí verás los avisos de topes, el límite del día, recordatorios de pagos y resúmenes.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 24.dp),
+                    EstadoVacio(
+                        Icons.Outlined.Notifications, "Nada por ahora",
+                        "Aquí verás los avisos de topes, el límite del día, los recordatorios de pagos y los resúmenes.",
                     )
                 }
             }
             if (alertas.isNotEmpty()) {
                 item { Seccion("Ahora") }
                 items(alertas, key = { "a-" + it.clave }) { a ->
-                    Fila(a.titulo, a.texto, null, a.gravedad == 0) { cerrar(); ir(a.destino) }
+                    Aviso(a.titulo, a.texto, null, a.gravedad) { cerrar(); ir(a.destino) }
                 }
             }
             if (historial.isNotEmpty()) {
@@ -95,7 +92,7 @@ fun HojaNotificaciones(vm: AppViewModel, cerrar: () -> Unit, ir: (String) -> Uni
                 }
                 items(historial, key = { "h-${it.ms}-${it.titulo.hashCode()}" }) { av ->
                     val momento = LocalDateTime.ofInstant(Instant.ofEpochMilli(av.ms), zona)
-                    Fila(av.titulo, av.texto, Bandeja.cuando(momento, hoy), false) { cerrar(); ir(av.destino) }
+                    Aviso(av.titulo, av.texto, Bandeja.cuando(momento, hoy), 2) { cerrar(); ir(av.destino) }
                 }
             }
             item { Text("", Modifier.padding(bottom = 8.dp)) }
@@ -105,25 +102,22 @@ fun HojaNotificaciones(vm: AppViewModel, cerrar: () -> Unit, ir: (String) -> Uni
 
 @Composable
 private fun Seccion(texto: String, modifier: Modifier = Modifier) {
-    Text(texto, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = modifier)
+    Text(texto, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 
 @Composable
-private fun Fila(titulo: String, texto: String, cuando: String?, grave: Boolean, tocar: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = tocar).padding(vertical = 2.dp)) {
-        Text(
-            titulo,
-            style = MaterialTheme.typography.titleSmall,
-            color = if (grave) ColoresNivel.excedido else MaterialTheme.colorScheme.onSurface,
-        )
-        if (texto.isNotBlank()) {
-            Text(
-                texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 3, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (cuando != null) {
-            Text(cuando, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Aviso(titulo: String, texto: String, cuando: String?, gravedad: Int, tocar: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = tocar).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        MedallaAlerta(gravedad)
+        Column(Modifier.weight(1f)) {
+            Text(titulo, style = MaterialTheme.typography.titleSmall)
+            if (texto.isNotBlank()) {
+                Text(
+                    texto, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (cuando != null) Text(cuando, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

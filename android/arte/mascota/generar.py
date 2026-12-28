@@ -400,8 +400,10 @@ def dragon(M, e):
     # Punta de la cola: una hoja
     c = np.array(e["cola"], float)
     fin, eje = c[-1], unit(c[-1] - c[-2])
-    tubo(M, [fin - eje * .05, fin + eje * e["pua"] * .5, fin + eje * e["pua"] * 1.7], [.02, e["pua"] * .5, .002],
-         ROJO * 0.7, CUERNO, "cola3", 12, 10, 0.5, aplana=0.35, color2=ROJO * 1.15)
+    q = e["pua"]
+    tubo(M, [fin - eje * .05, fin + eje * q * .15, fin + eje * q * .55, fin + eje * q * 1.3, fin + eje * q * 2.3],
+         [e["rcola"][-1] * .8, q * .28, q * .74, q * .42, .002],
+         ROJO * 0.6, CUERNO, "cola3", 18, 10, 0.4, aplana=0.32, color2=ROJO * 1.05)
 
     alas(M, e)
     boca = punta + V(0, -0.2, 0.05) * hr

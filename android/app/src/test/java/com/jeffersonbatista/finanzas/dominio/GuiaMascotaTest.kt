@@ -20,8 +20,8 @@ class GuiaMascotaTest {
 
     @Test fun diceCuantoPuedeGastarYLoQueGana() {
         val g = Guia.de(mascota(50, 30), limite(85_050), listOf(ahorro(100_000)))
-        assertEquals("Gasta RD$850 o menos en lo que queda de hoy y mañana come.", g.hoy)
-        assertEquals("+7 🍖 · +10 XP", g.efectoHoy)
+        assertEquals("Gasta RD$850 o menos hoy y mañana come.", g.hoy)
+        assertEquals("+7 🍖 y +10 XP", g.efectoHoy)
         assertTrue(g.vaBien)
         assertTrue(g.ahorro!!.contains("RD$1,000"))
         assertFalse(g.ahorroHecho)

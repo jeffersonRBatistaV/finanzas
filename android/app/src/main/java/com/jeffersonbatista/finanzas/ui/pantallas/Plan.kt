@@ -1,5 +1,14 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.ui.text.font.FontWeight
+import com.jeffersonbatista.finanzas.dominio.EstadoMeta
+import com.jeffersonbatista.finanzas.dominio.pesosEnteros
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -35,68 +44,61 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
     val p by vm.presupuesto.collectAsStateWithLifecycle()
     val aportes by vm.aportes.collectAsStateWithLifecycle()
     val metas by vm.metas.collectAsStateWithLifecycle()
-    val resumen = r ?: return
     var dialogo by remember { mutableStateOf<String?>(null) }
     var aportarA by remember { mutableStateOf<String?>(null) }
     var editando by remember { mutableStateOf<com.jeffersonbatista.finanzas.data.local.Meta?>(null) }
+    val resumen = r ?: return Esqueleto(padding)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding() + 8.dp, bottom = padding.calculateBottomPadding() + 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        val t = resumen.tarjeta
-        Tarjeta("Tarjeta de crédito") {
-            if (t.balanceCorte == null) {
-                Text(
-                    "Todavía no llega el aviso de corte del banco. Aparecerá aquí cuando el servidor lo lea.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                Fila("Balance del último corte", pesos(t.balanceCorte))
-                t.fechaLimite?.let { Fila("Fecha límite", fechaCorta(it)) }
-                Fila("Pagado desde el corte", pesos(t.pagadoDesdeCorte))
-                Fila("Balance estimado", pesos(t.balanceEstimado ?: 0), destacado = true)
-                if (t.balanceEstimado == 0L) Text("No debes nada.", color = ColoresNivel.ok)
-                else Fila("Pago mensual planeado", pesos(p.pagoTarjetaMensual, compacto = true))
+        if (metas.isEmpty()) {
+            Tarjeta {
+                EstadoVacio(
+                    Icons.Filled.Flag, "¿Para qué vas a ahorrar?",
+                    "Un viaje, un carro, un fondo de emergencia. Ponle monto y la app aparta su parte cada vez que cobras.", "Crear mi primera meta",
+                ) { editando = null; dialogo = "meta" }
             }
+        }
+        metas.forEach { e ->
+            TarjetaMeta(
+                e, aportes.filter { it.metaId == e.meta.id }.take(3).map { LocalDate.parse(it.fecha) to it.montoCentavos },
+                aportar = { aportarA = e.meta.id }, editar = { editando = e.meta; dialogo = "meta" },
+            )
+        }
+        if (metas.isNotEmpty()) {
+            OutlinedButton(onClick = { editando = null; dialogo = "meta" }, modifier = Modifier.fillMaxWidth().height(48.dp)) { Text("Nueva meta") }
             Text(
-                "El balance se actualiza solo con el aviso mensual del banco. Anotar un pago es opcional: sirve para ver el balance al día antes del próximo aviso.",
+                "Cada vez que cobras se aparta la mitad del aporte mensual de cada meta, y la app te pide confirmar que lo moviste.",
+                Modifier.padding(horizontal = 6.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedButton(onClick = { dialogo = "tarjeta" }, modifier = Modifier.fillMaxWidth()) { Text("Anotar pago (opcional)") }
+        }
+
+        val t = resumen.tarjeta
+        Tarjeta("Tarjeta de crédito", accion = "Anotar pago", alAccionar = { dialogo = "tarjeta" }) {
+            if (t.balanceCorte == null) {
+                Text(
+                    "Aquí verás tu balance cuando llegue el aviso de corte del banco. No tienes que anotar nada.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                if (t.balanceEstimado == 0L) Text("No debes nada", style = MaterialTheme.typography.headlineSmall, color = ColoresNivel.ok)
+                else Text(pesos(t.balanceEstimado ?: 0L, compacto = true), style = MaterialTheme.typography.headlineSmall)
+                Fila("Balance del último corte", pesos(t.balanceCorte, compacto = true))
+                Fila("Pagado desde el corte", pesos(t.pagadoDesdeCorte, compacto = true))
+                t.fechaLimite?.let { Fila("Fecha límite", fechaCorta(it)) }
+                if (t.balanceEstimado != 0L) Fila("Pago mensual planeado", pesos(p.pagoTarjetaMensual, compacto = true))
+                Text(
+                    "Se actualiza con el aviso mensual del banco. Anotar un pago solo sirve para verlo al día antes.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         t.balanceEstimado?.takeIf { it > 0L && p.pagoTarjetaMensual > 0L }?.let { TarjetaSalida(it, p, vm) }
-
-        metas.forEach { e ->
-            val m = e.meta
-            Tarjeta(m.nombre) {
-                Fila("Ahorrado", pesos(e.ahorrado), destacado = true)
-                Fila("Meta", pesos(m.metaCentavos, compacto = true))
-                BarraFina((e.porcentaje / 100).toFloat(), ColoresNivel.ok)
-                Text("${e.porcentaje.toInt()}% de la meta", style = MaterialTheme.typography.bodySmall)
-                Fila("Aporte mensual", pesos(m.aporteMensualCentavos, compacto = true))
-                when {
-                    e.mesesRestantes == 0 -> Fila("Estado", "¡Meta alcanzada!")
-                    e.fechaEstimada != null -> Fila("Llegas a la meta en", e.fechaEstimada.format(MES_ANIO))
-                }
-                androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { aportarA = m.id }, modifier = Modifier.weight(1f)) { Text("Aportar") }
-                    OutlinedButton(onClick = { editando = m; dialogo = "meta" }, modifier = Modifier.weight(1f)) { Text("Editar") }
-                }
-                aportes.filter { it.metaId == m.id }.take(4)
-                    .forEach { Fila(fechaCorta(LocalDate.parse(it.fecha)), pesos(it.montoCentavos)) }
-            }
-        }
-        OutlinedButton(onClick = { editando = null; dialogo = "meta" }, modifier = Modifier.fillMaxWidth()) {
-            Text("Nueva meta de ahorro")
-        }
-
-        Text(
-            "Cada vez que cobras, la app aparta la mitad del aporte mensual de cada meta y te pide confirmar que lo moviste.",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 
     aportarA?.let { id ->
@@ -112,6 +114,39 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
         "meta" -> DialogoMeta(editando, metas.size, cerrar = { dialogo = null }, borrar = { vm.borrarMeta(it) }) { nombre, meta, aporte, orden ->
             vm.guardarMeta(editando?.id, nombre, meta, aporte, orden)
         }
+    }
+}
+
+/** Una meta: cuánto llevas, cuánto falta y cuándo llegas. */
+@Composable
+private fun TarjetaMeta(e: EstadoMeta, aportes: List<Pair<LocalDate, Long>>, aportar: () -> Unit, editar: () -> Unit) {
+    val m = e.meta
+    val lista = e.mesesRestantes == 0
+    val suave = MaterialTheme.colorScheme.onSurfaceVariant
+    Tarjeta(m.nombre, accion = "Editar", alAccionar = editar) {
+        Row {
+            Text(pesosEnteros(e.ahorrado), Modifier.alignByBaseline(), style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+            Text("de ${pesosEnteros(m.metaCentavos)}", Modifier.alignByBaseline().padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium, color = suave, maxLines = 1)
+        }
+        BarraFina((e.porcentaje / 100).toFloat(), ColoresNivel.ok, alto = 10.dp)
+        Row(Modifier.fillMaxWidth()) {
+            Text("${e.porcentaje.toInt()} %", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = ColoresNivel.ok)
+            if (!lista) Text("Faltan ${pesosEnteros(m.metaCentavos - e.ahorrado)}", style = MaterialTheme.typography.bodySmall, color = suave)
+        }
+        Text(
+            when {
+                lista -> "¡Meta alcanzada!"
+                m.aporteMensualCentavos == 0L -> "Ponle un aporte mensual para saber cuándo llegas."
+                e.fechaEstimada != null -> "Con ${pesosEnteros(m.aporteMensualCentavos)} al mes llegas en ${e.fechaEstimada.format(MES_ANIO)}."
+                else -> "Aportas ${pesosEnteros(m.aporteMensualCentavos)} al mes."
+            },
+            style = MaterialTheme.typography.bodyMedium, fontWeight = if (lista) FontWeight.SemiBold else null,
+        )
+        if (aportes.isNotEmpty()) {
+            Text("Últimos aportes", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelLarge)
+            aportes.forEach { (cuando, monto) -> Fila(fechaCorta(cuando), "+" + pesos(monto, compacto = true)) }
+        }
+        if (!lista) FilledTonalButton(onClick = aportar, modifier = Modifier.fillMaxWidth()) { Text("Aportar") }
     }
 }
 
@@ -147,7 +182,7 @@ private fun DialogoMeta(
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 enabled = nombre.isNotBlank() && o != null && o > 0 && a != null,
                 onClick = { guardar(nombre, o!!, a!!, meta?.orden ?: cantidad); cerrar() },
             ) { Text("Guardar") }
@@ -165,7 +200,7 @@ private fun DialogoMonto(titulo: String, sugerido: Long, cerrar: () -> Unit, gua
         title = { Text(titulo) },
         text = { CampoMonto(texto, { texto = it }) },
         confirmButton = {
-            TextButton(enabled = monto != null && monto > 0, onClick = { guardar(monto!!); cerrar() }) { Text("Guardar") }
+            Button(enabled = monto != null && monto > 0, onClick = { guardar(monto!!); cerrar() }) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
     )
