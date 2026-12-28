@@ -266,6 +266,8 @@ sleep 1
 # Las mismas pantallas en un teléfono de tamaño normal
 adb shell wm size 1080x2340
 adb shell wm density 420
+ANCHO_CHICO=$ANCHO ALTO_CHICO=$ALTO
+ANCHO=1080 ALTO=2340
 sleep 2
 abrir
 cerrar_avisos
@@ -475,6 +477,7 @@ adb shell settings put system font_scale 1.0
 sleep 2
 adb shell wm size reset
 adb shell wm density reset
+ANCHO=$ANCHO_CHICO ALTO=$ALTO_CHICO
 sleep 2
 abrir
 cerrar_avisos
