@@ -1,5 +1,7 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.graphics.Color
 import com.jeffersonbatista.finanzas.dominio.nombreComercio
 import com.jeffersonbatista.finanzas.dominio.pesosEnteros
@@ -96,7 +98,7 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
                         Fila("Días que faltan", "${rt.diasRestantes}")
                         Fila("Cierre proyectado", pesosEnteros(rt.proyeccion))
                     } else {
-                        Fila("Gastado de lo disponible", "${r.gastado * 100 / rt.gastable}%", destacado = true)
+                        Fila("Gastado de lo disponible", "${r.gastado * 100 / rt.gastable} %", destacado = true)
                     }
                 }
             }
@@ -116,7 +118,9 @@ fun PantallaAnalisis(vm: AppViewModel, padding: PaddingValues) {
 
         item {
             Tarjeta("Últimas quincenas") {
-                Barras(
+                if (datos.historial.none { it.gastado > 0 }) {
+                    Text("Todavía no hay gastos en estas quincenas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else Barras(
                     datos.historial.map {
                         Barra(it.quincena.inicio.format(DIA_MES), it.gastado, destacada = it.quincena == q, alerta = it.ingreso > 0 && it.gastado > it.ingreso)
                     },
@@ -199,11 +203,19 @@ private fun CalendarioGasto(q: com.jeffersonbatista.finanzas.dominio.Quincena, d
     val hoy = java.time.LocalDate.now()
     val maximo = (diario.values.maxOrNull() ?: 0).coerceAtLeast(1)
     val vacio = com.jeffersonbatista.finanzas.ui.tema.Pista
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        dias.forEach { d ->
+    // Semanas de lunes a domingo, a todo el ancho
+    val semanas = (List<java.time.LocalDate?>(q.inicio.dayOfWeek.value - 1) { null } + dias).chunked(7)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf("L", "M", "X", "J", "V", "S", "D").forEach {
+                Text(
+                    it, Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        semanas.forEach { semana -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { (semana + List(7 - semana.size) { null }).forEach { d ->
+            if (d == null) Spacer(Modifier.weight(1f)) else {
             val g = diario[d] ?: 0
             val color = when {
                 d.isAfter(hoy) -> vacio.copy(alpha = 0.04f)
@@ -212,7 +224,7 @@ private fun CalendarioGasto(q: com.jeffersonbatista.finanzas.dominio.Quincena, d
                 else -> ColoresNivel.ok.copy(alpha = (0.3f + 0.7f * g / maximo).coerceAtMost(1f))
             }
             androidx.compose.foundation.layout.Box(
-                Modifier.size(38.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
+                Modifier.weight(1f).height(38.dp).background(color, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -223,6 +235,6 @@ private fun CalendarioGasto(q: com.jeffersonbatista.finanzas.dominio.Quincena, d
                     fontWeight = if (d == hoy) FontWeight.Bold else FontWeight.Normal,
                 )
             }
-        }
+        } } } }
     }
 }

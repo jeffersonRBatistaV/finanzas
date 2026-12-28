@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.sync
 
+import com.jeffersonbatista.finanzas.dominio.motivo
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -36,13 +37,13 @@ class TrabajoSync(context: Context, params: WorkerParameters) : CoroutineWorker(
             }
             Result.success()
         } catch (e: ErrorApi) {
-            app.prefs.ponerEstadoSync("Error: ${e.message}")
+            app.prefs.ponerEstadoSync("No se pudo sincronizar. ${motivo(e)}")
             if (e.codigo == 401 || e.codigo == 503) Result.failure() else Result.retry()
         } catch (e: IOException) {
-            app.prefs.ponerEstadoSync("Sin conexión con el servidor; se reintentará")
+            app.prefs.ponerEstadoSync("Sin conexión con el servidor. Se reintentará sola.")
             Result.retry()
         } catch (e: Exception) {
-            app.prefs.ponerEstadoSync("Error al sincronizar: ${e.message}")
+            app.prefs.ponerEstadoSync("No se pudo sincronizar. ${motivo(e)}")
             Result.retry()
         }
     }

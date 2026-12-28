@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui
 
+import com.jeffersonbatista.finanzas.dominio.motivo
 import android.app.Application
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
@@ -352,7 +353,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
             alListo(android.content.Intent.createChooser(enviar, "Exportar movimientos"))
         } catch (e: Exception) {
-            _mensaje.value = "No se pudo exportar: ${e.message}"
+            _mensaje.value = "No se pudo exportar. ${motivo(e)}"
         }
     }
 
@@ -418,6 +419,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun guardarPagoFijo(p: PagoFijo) = viewModelScope.launch { repo.guardarPagoFijo(p); cambioLocal() }
 
     fun guardarConfig(clave: String, valor: String) = viewModelScope.launch {
+        borrador.valores.remove(clave)
         repo.guardarConfig(clave, valor); cambioLocal()
     }
 
@@ -427,6 +429,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun guardarMeta(id: String?, nombre: String, meta: Long, aporte: Long, orden: Int) = viewModelScope.launch {
         val nuevoId = id ?: java.util.UUID.randomUUID().toString()
+        borrador.aportes.remove(nuevoId) // lo último que se decidió es esto, no lo que se probaba en Ajustes
         repo.guardarMeta(com.jeffersonbatista.finanzas.data.local.Meta(nuevoId, nombre.trim(), meta, aporte, orden))
         // El fondo de emergencia también vive en la configuración (lo usa el servidor en el resumen)
         if (nuevoId == com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) {
@@ -448,6 +451,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun borrarMeta(m: com.jeffersonbatista.finanzas.data.local.Meta) = viewModelScope.launch {
+        borrador.aportes.remove(m.id)
         repo.guardarMeta(m.copy(borrado = true)); cambioLocal()
     }
 
@@ -483,13 +487,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun nuevaConversacion() = guardarChat(emptyList())
 
+    /** Quita el último intento fallido y lo manda otra vez. */
+    fun reintentarChat() {
+        val previo = _chat.value.dropLastWhile { it.error }
+        val ultimo = previo.lastOrNull()?.takeIf { it.rol == "user" } ?: return
+        if (_pensando.value || !prefs.configurado) return
+        guardarChat(previo.dropLast(1))
+        enviarChat(ultimo.texto)
+    }
+
     fun enviarChat(texto: String) {
         val limpio = texto.trim()
-        if (limpio.isEmpty() || _pensando.value) return
-        if (!prefs.configurado) {
-            _mensaje.value = "Configura el servidor y el token en Ajustes para usar el chat."
-            return
-        }
+        if (limpio.isEmpty() || _pensando.value || !prefs.configurado) return
         // Una tarjeta sin responder se da por cancelada al seguir conversando
         val previo = _chat.value.map { m ->
             val p = m.propuesta
@@ -508,7 +517,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (quedan >= 0) _restantes.value = quedan
                 guardarChat(_chat.value + nuevos)
             } catch (e: Exception) {
-                guardarChat(_chat.value + MensajeChat("assistant", "No pude responder: ${e.message}", error = true))
+                guardarChat(_chat.value + MensajeChat("assistant", "No pude responder. ${motivo(e)}", error = true))
             } finally {
                 _pensando.value = false
             }
@@ -532,7 +541,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         ejecutarAccion(a, f, hoy)
                         a
                     } catch (e: Exception) {
-                        a.copy(error = e.message ?: "error")
+                        a.copy(error = motivo(e))
                     }
                 }
             }
@@ -612,7 +621,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 val previa = f.metas.firstOrNull { it.id == x.texto("id") }
                 guardarMeta(previa?.id, x.texto("nombre")!!, x.pesos("meta")!!, x.pesos("aporte_mensual")!!, previa?.orden ?: f.metas.size).join()
             }
-            "borrar_meta" -> repo.guardarMeta(f.metas.first { it.id == x.texto("id") }.copy(borrado = true))
+            "borrar_meta" -> borrarMeta(f.metas.first { it.id == x.texto("id") }).join()
             "aportar_ahorro" -> repo.aportarAhorro(
                 x.pesos("monto")!!, fecha() ?: hoy, metaId = x.texto("meta_id") ?: com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA,
             )
@@ -631,7 +640,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 if (x.texto("respuesta") == "mover") repo.cerrarQuincena(c, hoy)
                 else repo.responder(c.clave, Compromisos.leerRespuesta(f.config, c.clave).copy(razon = Cierres.CERRADO))
             }
-            "cambiar_presupuesto" -> repo.guardarConfig(x.texto("clave")!!, x.texto("valor")!!.replace(",", ""))
+            "cambiar_presupuesto" -> guardarConfig(x.texto("clave")!!, x.texto("valor")!!.replace(",", "")).join()
             "ocultar_montos" -> if (Privacidad.oculto != (x.bool("ocultar") == true)) alternarPrivacidad()
             "sincronizar" -> sincronizarAhora().join()
             "nombrar_mascota" -> repo.guardarConfig(Mascota.CLAVE_NOMBRE, x.texto("nombre")!!.take(Acciones.MAX_NOMBRE_MASCOTA))
@@ -647,7 +656,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun buscarActualizacion(instalarSiHay: Boolean = false) = viewModelScope.launch {
         if (!prefs.configurado) {
-            _mensaje.value = "Configura el servidor y el token primero."
+            _mensaje.value = "Primero conecta la app con tu servidor, en Ajustes."
             return@launch
         }
         try {
@@ -656,7 +665,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             if (v == null) _mensaje.value = "Tienes la última versión (${actualizador.nombreActual})"
             else if (instalarSiHay) instalarActualizacion()
         } catch (e: Exception) {
-            _mensaje.value = "No se pudo buscar la actualización: ${e.message}"
+            _mensaje.value = "No se pudo buscar la actualización. ${motivo(e)}"
         }
     }
 
@@ -671,7 +680,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         try {
             actualizador.instalar(v)
         } catch (e: Exception) {
-            _mensaje.value = "No se pudo bajar la actualización: ${e.message}"
+            _mensaje.value = "No se pudo bajar la actualización. ${motivo(e)}"
         } finally {
             _actualizando.value = false
         }
@@ -697,7 +706,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun sincronizarAhora() = viewModelScope.launch {
         if (!prefs.configurado) {
-            _mensaje.value = "Configura la dirección (https://) y el token en Ajustes."
+            _mensaje.value = "Primero conecta la app con tu servidor, en Ajustes."
             return@launch
         }
         _mensaje.value = try {
@@ -706,8 +715,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             com.jeffersonbatista.finanzas.widget.WidgetFinanzas.actualizar(app)
             "Sincronizado"
         } catch (e: Exception) {
-            prefs.ponerEstadoSync("Error: ${e.message}")
-            "No se pudo sincronizar: ${e.message}"
+            "No se pudo sincronizar. ${motivo(e)}".also(prefs::ponerEstadoSync)
         }
     }
 }

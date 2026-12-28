@@ -109,7 +109,7 @@ private fun DialogoCategoria(c: Categoria?, cats: List<Categoria>, vm: AppViewMo
                         supportingText = { Text("Separados por comas. Sus gastos irán solos a esta categoría.") },
                     )
                 } else if (c.id != CATEGORIA_POR_DEFECTO) {
-                    Button(onClick = { borrando = true }) { Text("Borrar categoría", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { borrando = true }) { Text("Borrar categoría", color = MaterialTheme.colorScheme.error) }
                 }
             }
         },

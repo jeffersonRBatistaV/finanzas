@@ -1,5 +1,8 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import kotlinx.coroutines.delay
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -160,7 +163,11 @@ fun Refrescable(vm: AppViewModel, arriba: Dp, contenido: @Composable BoxScope.()
         onRefresh = {
             girando = true
             alcance.launch {
-                try { vm.sincronizarAhora().join() } finally { girando = false }
+                try {
+                    vm.sincronizarAhora().join()
+                    // Si termina al instante, el círculo no se entera del cambio y se queda pegado
+                    delay(500)
+                } finally { girando = false }
             }
         },
         state = estado,
@@ -174,14 +181,27 @@ fun Refrescable(vm: AppViewModel, arriba: Dp, contenido: @Composable BoxScope.()
     )
 }
 
-/** Hoja que sale de abajo, siempre por encima del teclado, con su acción principal fija al pie. */
+/** Hoja que sale de abajo, siempre por encima del teclado, con su acción principal fija al pie. Con [cambios], pregunta antes de cerrarse. */
 @Composable
-fun HojaApp(titulo: String, cerrar: () -> Unit, pie: @Composable () -> Unit, contenido: @Composable () -> Unit) {
-    Dialog(cerrar, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+fun HojaApp(titulo: String, cerrar: () -> Unit, cambios: Boolean = false, pie: @Composable () -> Unit, contenido: @Composable () -> Unit) {
+    var preguntar by remember { mutableStateOf(false) }
+    val hayCambios by rememberUpdatedState(cambios)
+    val alCerrar by rememberUpdatedState(cerrar)
+    val salir = { if (hayCambios) preguntar = true else alCerrar() }
+    if (preguntar) {
+        DialogoApp(
+            onDismissRequest = { preguntar = false },
+            title = { Text("¿Descartar lo que escribiste?") },
+            text = { Text("Todavía no se ha guardado.") },
+            confirmButton = { Button(onClick = { preguntar = false; cerrar() }, colors = BotonBorrar()) { Text("Descartar") } },
+            dismissButton = { TextButton(onClick = { preguntar = false }) { Text("Seguir editando") } },
+        )
+    }
+    Dialog(salir, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val subida = remember { Animatable(1f) }
         LaunchedEffect(Unit) { subida.animateTo(0f, tween(260, easing = FastOutSlowInEasing)) }
         Box(
-            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { cerrar() } }.statusBarsPadding().imePadding(),
+            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { salir() } }.statusBarsPadding().imePadding(),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Surface(
@@ -192,7 +212,7 @@ fun HojaApp(titulo: String, cerrar: () -> Unit, pie: @Composable () -> Unit, con
                 Column(Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        IconButton(onClick = cerrar) { Icon(Icons.Filled.Close, "Cerrar") }
+                        IconButton(onClick = salir) { Icon(Icons.Filled.Close, "Cerrar") }
                     }
                     Box(Modifier.weight(1f, fill = false)) { contenido() }
                     Box(Modifier.fillMaxWidth().padding(top = 10.dp)) { pie() }

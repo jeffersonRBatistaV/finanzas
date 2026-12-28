@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.material3.SelectableDates
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -89,6 +90,8 @@ fun DialogoRegistro(
     var monto by rememberSaveable { mutableStateOf(centavosEnPesos(inicial?.montoCentavos)) }
     var comercio by rememberSaveable { mutableStateOf(inicial?.comercio.orEmpty()) }
     var categoria by rememberSaveable { mutableStateOf(inicial?.categoriaId) }
+    /** La categoría vino con un comercio sugerido: si el comercio cambia, ya no vale. */
+    var categoriaSugerida by rememberSaveable { mutableStateOf(false) }
     var nota by rememberSaveable { mutableStateOf(inicial?.nota.orEmpty()) }
     var fecha by rememberSaveable { mutableStateOf(inicial?.let { LocalDate.parse(it.fecha) } ?: LocalDate.now()) }
     var elegirFecha by remember { mutableStateOf(false) }
@@ -106,6 +109,9 @@ fun DialogoRegistro(
     HojaApp(
         titulo = if (inicial == null) "Anotar" else "Corregir",
         cerrar = cerrar,
+        cambios = if (inicial == null) monto.isNotBlank() || comercio.isNotBlank() || nota.isNotBlank()
+        else monto != centavosEnPesos(inicial.montoCentavos) || comercio != inicial.comercio || nota != inicial.nota ||
+            tipo != inicial.tipo || categoria != inicial.categoriaId || fecha.toString() != inicial.fecha,
         pie = {
             Button(
                 enabled = valido, modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -133,7 +139,7 @@ fun DialogoRegistro(
             }
             if (tipo != "pago_tarjeta") {
                 OutlinedTextField(
-                    comercio, { comercio = it },
+                    comercio, { comercio = it; if (categoriaSugerida) { categoria = null; categoriaSugerida = false } },
                     label = { Text(when (tipo) { "reembolso" -> "De quién (ej. Viamar)"; "ingreso" -> "De dónde (ej. venta, trabajo extra)"; else -> "Comercio" }) },
                     singleLine = true, modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
@@ -144,7 +150,10 @@ fun DialogoRegistro(
                         FilaDeslizable {
                             sugeridos.forEach { s ->
                                 SuggestionChip(
-                                    onClick = { comercio = s.nombre; if (categoria == null) categoria = s.categoriaId },
+                                    onClick = {
+                                        comercio = s.nombre
+                                        if (categoria == null || categoriaSugerida) { categoria = s.categoriaId; categoriaSugerida = true }
+                                    },
                                     label = { Text(s.nombre, maxLines = 1) },
                                 )
                             }
@@ -156,7 +165,7 @@ fun DialogoRegistro(
                     FilaDeslizable {
                         cats.sortedByDescending { it.id == categoria }.forEach { c ->
                             FilterChip(
-                                selected = c.id == categoria, onClick = { categoria = if (categoria == c.id) null else c.id }, label = { Text(c.nombre) },
+                                selected = c.id == categoria, onClick = { categoria = if (categoria == c.id) null else c.id; categoriaSugerida = false }, label = { Text(c.nombre) },
                                 leadingIcon = { Icon(iconoCategoria(c.id), null, Modifier.size(FilterChipDefaults.IconSize)) },
                             )
                         }
@@ -185,6 +194,12 @@ fun DialogoRegistro(
     if (elegirFecha) {
         val estado = rememberDatePickerState(
             initialSelectedDateMillis = fecha.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli(),
+            // Lo que aún no pasa no se anota: quedaría en una quincena que todavía no se puede abrir
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) =
+                    !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().isAfter(LocalDate.now())
+                override fun isSelectableYear(year: Int) = year <= LocalDate.now().year
+            },
         )
         DatePickerDialog(
             onDismissRequest = { elegirFecha = false },

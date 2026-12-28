@@ -19,7 +19,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-class ErrorApi(mensaje: String, val codigo: Int = 0) : IOException(mensaje)
+class ErrorApi(mensaje: String, val codigo: Int = 0) : IOException(mensaje), com.jeffersonbatista.finanzas.dominio.ErrorClaro
 
 @Serializable
 data class CambiosServidor(
@@ -75,9 +75,9 @@ class Api(private val base: () -> String, private val token: () -> String) {
             val cuerpo = r.body?.string().orEmpty()
             if (!r.isSuccessful) {
                 val msg = when (r.code) {
-                    401 -> "Token inválido"
+                    401 -> "El token no es válido. Revísalo en Ajustes"
                     503 -> "El servidor no tiene token configurado"
-                    else -> "Error ${r.code} del servidor"
+                    else -> "El servidor falló (${r.code}). Inténtalo en unos minutos"
                 }
                 throw ErrorApi(msg, r.code)
             }
@@ -116,8 +116,8 @@ class Api(private val base: () -> String, private val token: () -> String) {
                     val detalle = runCatching { JSON.parseToJsonElement(txt).jsonObject["detail"]?.toString()?.trim('"') }.getOrNull()
                     throw ErrorApi(
                         when (r.code) {
-                            401 -> "Token inválido"
-                            else -> detalle ?: "Error ${r.code} del servidor"
+                            401 -> "El token no es válido. Revísalo en Ajustes"
+                            else -> detalle ?: "El servidor falló (${r.code}). Inténtalo en unos minutos"
                         },
                         r.code,
                     )
@@ -142,7 +142,7 @@ class Api(private val base: () -> String, private val token: () -> String) {
     suspend fun bajarApk(destino: java.io.File): String = withContext(Dispatchers.IO) {
         val lento = http.newBuilder().readTimeout(2, TimeUnit.MINUTES).build()
         lento.newCall(peticion("/app/apk").get().build()).execute().use { r ->
-            if (!r.isSuccessful) throw ErrorApi("Error ${r.code} al bajar la actualización", r.code)
+            if (!r.isSuccessful) throw ErrorApi("El servidor falló (${r.code}). Inténtalo en unos minutos", r.code)
             val md = java.security.MessageDigest.getInstance("SHA-256")
             destino.parentFile?.mkdirs()
             r.body!!.byteStream().use { entrada ->

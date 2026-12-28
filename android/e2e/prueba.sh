@@ -247,7 +247,11 @@ captura 07b-efecto-al-anotar
 ver_texto "Hoy te quedarán" || { echo "No dijo cómo queda el día"; exit 1; }
 adb shell input keyevent KEYCODE_BACK
 sleep 1
+# Con algo escrito no se cierra sin preguntar
 adb shell input keyevent KEYCODE_BACK
+sleep 1
+captura 07c-descartar
+tocar_texto 'text="Descartar"' || { echo "Se cerró sin preguntar"; exit 1; }
 sleep 1
 
 # Las mismas pantallas en un teléfono de tamaño normal
@@ -316,6 +320,7 @@ anotar_gasto 700 TIENDA%sNUEVA 50-anotar
 ir movimientos 51-movimientos-lleno
 # Bajar con el dedo sincroniza (aquí no hay servidor: debe avisar y seguir)
 adb shell input swipe 540 700 540 1700 300
+sleep 1
 sleep 1
 captura 52-bajar-sincroniza
 sigue_viva "bajar para sincronizar"

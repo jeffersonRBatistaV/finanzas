@@ -127,7 +127,7 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
             )
             nivelDespues == Nivel.AVISO && nivelAntes == Nivel.OK -> notificar(
                 Canales.TOPE_AVISO, t.id.hashCode(),
-                "${cat.nombre} al ${(despues * 100 / tope)}%",
+                "${cat.nombre} al ${(despues * 100 / tope)} %",
                 "$gasto. Te quedan ${pesos(tope - despues, compacto = true)} hasta el ${q.fin.dayOfMonth}.",
             )
         }

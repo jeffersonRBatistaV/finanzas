@@ -339,7 +339,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                 composable("analisis") { PantallaAnalisis(vm, padding) }
                 composable("mascota") { com.jeffersonbatista.finanzas.ui.mascota.PantallaMascota(vm, padding) }
                 composable("plan") { PantallaPlan(vm, padding) }
-                composable("chat") { com.jeffersonbatista.finanzas.ui.pantallas.PantallaChat(vm, padding) }
+                composable("chat") { com.jeffersonbatista.finanzas.ui.pantallas.PantallaChat(vm, padding) { ir("ajustes/conexion") } }
                 composable("ajustes") { PantallaAjustes(vm, padding) { nav.navigate(it) { launchSingleTop = true } } }
                 SECCIONES_AJUSTES.keys.forEach { r -> composable(r) { SeccionAjustes(r, vm, padding, pedirPermisoNotif) } }
             }

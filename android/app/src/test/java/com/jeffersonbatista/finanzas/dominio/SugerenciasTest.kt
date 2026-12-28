@@ -19,6 +19,10 @@ class SugerenciasTest {
         assertEquals("combustible", Sugerencias.comercios(txs).first().categoriaId)
     }
 
+    @Test fun loNuncaClasificadoNoTraeCategoria() {
+        assertEquals(null, Sugerencias.comercios(listOf(t("9", "Nuevo", "2026-12-12", CATEGORIA_POR_DEFECTO))).single().categoriaId)
+    }
+
     @Test fun filtraPorLoEscrito() {
         val l = Sugerencias.comercios(txs)
         assertEquals(listOf("Pizza Hut"), Sugerencias.para(l, "piz").map { it.nombre })

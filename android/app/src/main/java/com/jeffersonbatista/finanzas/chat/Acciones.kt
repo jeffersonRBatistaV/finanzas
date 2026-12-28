@@ -60,7 +60,7 @@ object Acciones {
                 if (delBanco && tocaDatos.isNotEmpty()) return mal("es un movimiento del banco: solo se puede cambiar categoría y nota (no ${tocaDatos.joinToString()})")
                 a.texto("tipo")?.let { if (it !in TIPOS) return mal("tipo inválido"); cambios += "tipo a ${TIPOS[it]}" }
                 a.texto("monto")?.let { val m = a.pesos("monto")?.takeIf { it > 0 } ?: return mal("monto inválido"); cambios += "monto a ${rd(m, t.moneda)}" }
-                a.texto("fecha")?.let { val d = fechaDe() ?: return mal("fecha inválida"); cambios += "fecha a $d" }
+                a.texto("fecha")?.let { val d = fechaDe() ?: return mal("fecha inválida"); if (d.isAfter(hoy)) return mal("la fecha no puede ser futura"); cambios += "fecha a $d" }
                 a.texto("comercio")?.let { cambios += "comercio a $it" }
                 a.texto("categoria_id")?.let { val c = categoria(it) ?: return mal("no existe la categoría $it"); cambios += "categoría a ${c.nombre}" }
                 a.texto("nota")?.let { cambios += "nota a \"$it\"" }

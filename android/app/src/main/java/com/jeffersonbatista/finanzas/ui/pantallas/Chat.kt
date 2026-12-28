@@ -75,11 +75,12 @@ private val SUGERENCIAS = listOf(
 )
 
 @Composable
-fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
+fun PantallaChat(vm: AppViewModel, padding: PaddingValues, alConectar: () -> Unit) {
     val mensajes by vm.chat.collectAsStateWithLifecycle()
     val pensando by vm.pensando.collectAsStateWithLifecycle()
     val restantes by vm.restantes.collectAsStateWithLifecycle()
     var texto by rememberSaveable { mutableStateOf("") }
+    val conectado = vm.prefs.configurado
     val visibles = mensajes.withIndex().filter { it.value.visible }
     val lista = rememberLazyListState()
     LaunchedEffect(visibles.size, pensando) { if (visibles.isNotEmpty()) lista.animateScrollToItem(visibles.size + if (pensando) 1 else 0) }
@@ -117,10 +118,18 @@ fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
                             Modifier.padding(horizontal = 6.dp),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                        if (!conectado) {
+                            Button(onClick = alConectar, Modifier.fillMaxWidth().padding(top = 6.dp)) { Text("Conectar con mi servidor") }
+                            Text(
+                                "El chat funciona a través de tu servidor. Cuando lo conectes podrás preguntar cosas como estas:",
+                                Modifier.padding(horizontal = 6.dp),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Column(Modifier.fillMaxWidth().padding(top = 6.dp).vidrio().padding(vertical = 4.dp)) {
                             SUGERENCIAS.forEach { (icono, s) ->
                                 Row(
-                                    Modifier.fillMaxWidth().clickable { vm.enviarChat(s) }.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    Modifier.fillMaxWidth().clickable(enabled = conectado) { vm.enviarChat(s) }.padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     Medalla(icono, MaterialTheme.colorScheme.primary, 36.dp)
@@ -134,7 +143,10 @@ fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
             items(visibles, key = { it.index }) { (i, m) ->
                 when {
                     m.rol == "user" -> Burbuja(m.texto, propia = true)
-                    m.error -> Text(m.texto, color = ColoresNivel.excedido, style = MaterialTheme.typography.bodyMedium)
+                    m.error -> Column {
+                        Text(m.texto, color = ColoresNivel.excedido, style = MaterialTheme.typography.bodyMedium)
+                        if (i == mensajes.lastIndex && !pensando) TextButton(onClick = vm::reintentarChat) { Text("Reintentar") }
+                    }
                     else -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (m.texto.isNotBlank()) Burbuja(m.texto, propia = false)
                         m.propuesta?.let { TarjetaPropuesta(m) { marcadas, hacer -> vm.confirmarPropuesta(i, marcadas, hacer) } }
@@ -178,7 +190,7 @@ fun PantallaChat(vm: AppViewModel, padding: PaddingValues) {
                 },
             )
             FilledIconButton(
-                onClick = { vm.enviarChat(texto); texto = "" }, enabled = texto.isNotBlank() && !pensando, modifier = Modifier.size(52.dp),
+                onClick = { vm.enviarChat(texto); texto = "" }, enabled = conectado && texto.isNotBlank() && !pensando, modifier = Modifier.size(52.dp),
                 colors = IconButtonDefaults.filledIconButtonColors(disabledContainerColor = Pista),
             ) { Icon(Icons.AutoMirrored.Filled.Send, "Enviar") }
         }

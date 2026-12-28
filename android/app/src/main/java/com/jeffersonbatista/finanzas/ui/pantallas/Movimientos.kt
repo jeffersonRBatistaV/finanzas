@@ -259,6 +259,7 @@ private fun HojaMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppViewMod
     HojaApp(
         titulo = nombreComercio(t.comercio.ifBlank { NOMBRE_TIPO[t.tipo] ?: "" }),
         cerrar = cerrar,
+        cambios = nota != t.nota,
         pie = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { confirmarBorrado = true }) { Text("Borrar", color = MaterialTheme.colorScheme.error) }
@@ -367,7 +368,7 @@ private fun DialogoDividir(
                     }
                 }
                 if (filas.size < 4) {
-                    Button(onClick = { filas.add((cats.firstOrNull { it.id != principal }?.id ?: principal) to "") }) {
+                    TextButton(onClick = { filas.add((cats.firstOrNull { it.id != principal }?.id ?: principal) to "") }) {
                         Text("Añadir parte")
                     }
                 }

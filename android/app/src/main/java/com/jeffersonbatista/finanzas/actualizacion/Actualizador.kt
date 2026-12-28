@@ -76,7 +76,7 @@ class Actualizador(private val context: Context, private val api: Api, private v
         val hash = api.bajarApk(archivo)
         if (!hash.equals(v.sha256, ignoreCase = true)) {
             archivo.delete()
-            throw IllegalStateException("El archivo bajado no coincide; inténtalo otra vez")
+            throw com.jeffersonbatista.finanzas.data.remote.ErrorApi("El archivo bajó incompleto. Inténtalo otra vez")
         }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.archivos", archivo)
         context.startActivity(
