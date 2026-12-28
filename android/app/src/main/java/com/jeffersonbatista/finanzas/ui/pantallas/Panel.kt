@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.ui.unit.em
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.Button
@@ -170,10 +171,8 @@ private fun TarjetaPrincipal(r: ResumenPanel, l: EstadoLimite?, compromisos: Lis
                     Text(it, style = MaterialTheme.typography.bodyMedium, color = if (l.pasado) ColoresNivel.excedido else ColoresNivel.ok)
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Dato("Entró", pesosEnteros(r.ingreso + r.ingresosExtra), Modifier.weight(1f))
-                Dato("Apartado", pesosEnteros(r.apartado), Modifier.weight(1f))
-                Dato("Gastado", pesosEnteros(r.gastado), Modifier.weight(1f))
+            Box(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                Datos(listOf("Entró" to r.ingreso + r.ingresosExtra, "Apartado" to r.apartado, "Gastado" to r.gastado).map { (n, c) -> n to pesosEnteros(c) })
             }
             if (detalle) {
                 Fila("Cobro del ${r.quincena.diaCobro}", pesos(r.ingreso, compacto = true))
@@ -214,7 +213,7 @@ private fun CifraGrande(centavos: Long, color: Color) {
     val numero = pesosEnteros(centavos).removePrefix("RD$")
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val medidor = rememberTextMeasurer()
-        val base = TextStyle(fontFamily = BricolageEstrecha, fontWeight = FontWeight.Bold)
+        val base = TextStyle(fontFamily = BricolageEstrecha, fontWeight = FontWeight.Bold, letterSpacing = 0.015.em)
         val libre = with(LocalDensity.current) { (maxWidth - 56.dp).roundToPx() }
         val tamano = remember(numero, libre) {
             (64 downTo 28 step 4).firstOrNull { medidor.measure(numero, base.copy(fontSize = it.sp), softWrap = false).size.width <= libre } ?: 28
@@ -226,20 +225,24 @@ private fun CifraGrande(centavos: Long, color: Color) {
     }
 }
 
+/** Cifras lado a lado, todas del mismo tamaño: el mayor en que cabe la más larga. */
 @Composable
-private fun Dato(nombre: String, valor: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(nombre, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // En pantallas estrechas una cifra larga se achica en vez de cortarse
-        val medidor = androidx.compose.ui.text.rememberTextMeasurer()
-        androidx.compose.foundation.layout.BoxWithConstraints {
-            val tam = listOf(15, 13, 11).firstOrNull { t ->
-                medidor.measure(
-                    valor, androidx.compose.ui.text.TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = t.sp),
-                    softWrap = false, maxLines = 1,
-                ).size.width <= constraints.maxWidth
-            } ?: 11
-            Text(valor, fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, fontSize = tam.sp, maxLines = 1, softWrap = false)
+private fun Datos(datos: List<Pair<String, String>>) {
+    val medidor = rememberTextMeasurer()
+    val base = TextStyle(fontFamily = Bricolage, fontWeight = FontWeight.SemiBold)
+    val hueco = 10.dp
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val ancho = with(LocalDensity.current) { ((maxWidth - hueco * (datos.size - 1)) / datos.size).roundToPx() }
+        val tam = listOf(16, 15, 14, 13, 12, 11).firstOrNull { t ->
+            datos.all { (_, v) -> medidor.measure(v, base.copy(fontSize = t.sp), softWrap = false, maxLines = 1).size.width <= ancho }
+        } ?: 11
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(hueco)) {
+            datos.forEach { (nombre, valor) ->
+                Column(Modifier.weight(1f)) {
+                    Text(nombre, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(valor, style = base.copy(fontSize = tam.sp), maxLines = 1, softWrap = false)
+                }
+            }
         }
     }
 }

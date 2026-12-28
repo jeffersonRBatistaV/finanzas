@@ -82,7 +82,7 @@ object Consejos {
         }
         mes.filter { it.comercio.isNotBlank() }.groupBy { Analisis.claveComercio(it.comercio) }.values
             .filter { it.size >= 6 }.maxByOrNull { suma(it) }?.let { v ->
-                l += Consejo("habitos", "Fuiste ${v.size} veces a ${v.first().comercio} en 30 días. Una menos por semana te ahorra unos ${rd(suma(v) / v.size * 4)} al mes.", Tono.NEUTRO)
+                l += Consejo("habitos", "Fuiste ${v.size} veces a ${nombreComercio(v.first().comercio)} en 30 días. Una menos por semana te ahorra unos ${rd(suma(v) / v.size * 4)} al mes.", Tono.NEUTRO)
             }
 
         val recientes = g.filter { fecha(it).isAfter(hoy.minusDays(60)) }
@@ -166,7 +166,7 @@ object Consejos {
             l += Consejo("suscripciones", "Tus cargos que se repiten suman ${rd(rs.sumOf { it.montoTipico } * 12)} al año. ¿Los usas todos?", Tono.NEUTRO)
         }
         rs.filter { !it.proxima.isAfter(hoy.plusDays(3)) }.forEach {
-            l += Consejo("suscripciones", "${it.comercio} te cobrará unos ${rd(it.montoTipico)} el ${it.proxima.dayOfMonth}.", Tono.NEUTRO)
+            l += Consejo("suscripciones", "${nombreComercio(it.comercio)} te cobrará unos ${rd(it.montoTipico)} el ${it.proxima.dayOfMonth}.", Tono.NEUTRO)
         }
         return l
     }

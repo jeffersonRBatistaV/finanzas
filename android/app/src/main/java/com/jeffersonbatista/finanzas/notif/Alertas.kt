@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.notif
 
+import com.jeffersonbatista.finanzas.dominio.nombreComercio
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -116,7 +117,7 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
         val antes = despues - parte
         val (_, nivelDespues) = Calculos.nivel(despues, tope)
         val (_, nivelAntes) = Calculos.nivel(antes, tope)
-        val gasto = "${t.comercio.ifBlank { cat.nombre }}: ${pesos(t.montoCentavos, t.moneda)}"
+        val gasto = "${nombreComercio(t.comercio).ifBlank { cat.nombre }}: ${pesos(t.montoCentavos, t.moneda, compacto = true)}"
         when {
             nivelDespues == Nivel.EXCEDIDO -> notificar(
                 Canales.TOPE_EXCEDIDO, t.id.hashCode(),

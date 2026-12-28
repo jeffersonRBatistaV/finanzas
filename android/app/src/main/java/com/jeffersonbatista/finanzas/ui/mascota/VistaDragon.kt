@@ -43,7 +43,7 @@ data class Escena(
 /** Hacia dónde mira la cámara (altura) y cuánto abarca alrededor. */
 private fun encuadre(e: Escena): Pair<Float, Float> = when (e.etapa) {
     Etapa.HUEVO -> 0.64f to 0.84f
-    Etapa.CRIA -> if (e.retrato) 0.72f to 0.80f else 0.72f to 0.90f
+    Etapa.CRIA -> if (e.retrato) 0.72f to 0.88f else 0.72f to 0.90f
     Etapa.JOVEN -> if (e.retrato) 1.28f to 0.66f else 0.95f to 1.22f
     Etapa.ADULTO -> if (e.retrato) 1.76f to 0.80f else 1.22f to 1.72f
 }

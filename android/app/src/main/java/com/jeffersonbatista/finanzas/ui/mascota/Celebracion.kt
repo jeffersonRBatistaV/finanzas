@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui.mascota
 
+import android.view.WindowManager
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -84,7 +85,8 @@ fun PantallaCelebracion(m: EstadoMascota, c: Celebracion, cerrar: () -> Unit) {
         // Sin el velo del sistema: detrás de la barra de estado se vería una franja oscura
         (LocalView.current.parent as? DialogWindowProvider)?.window?.let { v ->
             SideEffect {
-                v.setDimAmount(0f)
+                v.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                v.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
                 WindowCompat.getInsetsController(v, v.decorView).isAppearanceLightStatusBars = true
             }
         }

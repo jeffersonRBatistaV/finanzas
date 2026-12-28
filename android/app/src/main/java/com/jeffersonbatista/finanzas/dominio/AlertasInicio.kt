@@ -65,7 +65,7 @@ object AlertasInicio {
         Analisis.recurrentes(f.transacciones, tasa, hoy).forEach { rc ->
             val nuevo = rc.subioA ?: return@forEach
             l += AlertaInicio(
-                "subio-${Analisis.claveComercio(rc.comercio)}-${rc.ultima}", "${rc.comercio} subió de precio",
+                "subio-${Analisis.claveComercio(rc.comercio)}-${rc.ultima}", "${nombreComercio(rc.comercio)} subió de precio",
                 "De ${pesos(rc.montoTipico, compacto = true)} a ${pesos(nuevo, compacto = true)}.", 2, "analisis",
             )
         }
@@ -89,7 +89,7 @@ object AlertasInicio {
             } ?: return@mapNotNull null
             AlertaInicio(
                 "doble-${b.id}-${a.id}", "¿Te cobraron dos veces?",
-                "${a.comercio} cobró ${pesos(a.montoCentavos, a.moneda, compacto = true)} dos veces.", 1, "movimientos",
+                "${nombreComercio(a.comercio)} cobró ${pesos(a.montoCentavos, a.moneda, compacto = true)} dos veces.", 1, "movimientos",
             )
         }
 
@@ -106,7 +106,7 @@ object AlertasInicio {
             if (mediana <= 0L || monto < mediana * 3) return@mapNotNull null
             AlertaInicio(
                 "raro-${t.id}", "Gasto más alto de lo normal",
-                "${t.comercio.ifBlank { "Un gasto" }}: ${pesos(monto, compacto = true)}. Sueles gastar ${pesos(mediana, compacto = true)}.", 1, "movimientos",
+                "${nombreComercio(t.comercio).ifBlank { "Un gasto" }}: ${pesos(monto, compacto = true)}. Sueles gastar ${pesos(mediana, compacto = true)}.", 1, "movimientos",
             )
         }
 }

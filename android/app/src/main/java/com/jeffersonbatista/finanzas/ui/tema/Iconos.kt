@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui.tema
 
+import androidx.compose.material.icons.filled.Sell
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Category
@@ -38,7 +39,8 @@ fun iconoCategoria(id: String?): ImageVector = when (id) {
     "compras" -> Icons.Filled.ShoppingCart
     "digitales" -> Icons.Filled.Subscriptions
     "vehiculo" -> Icons.Filled.Build
-    else -> Icons.Filled.Category
+    null, "otros" -> Icons.Filled.Category
+    else -> Icons.Filled.Sell
 }
 
 fun iconoTipo(tipo: String, categoriaId: String?): ImageVector = when (tipo) {

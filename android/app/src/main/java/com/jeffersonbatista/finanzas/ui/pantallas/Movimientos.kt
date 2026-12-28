@@ -268,7 +268,7 @@ private fun HojaMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppViewMod
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
-                signoDe(t) + pesos(t.montoCentavos, t.moneda), style = MaterialTheme.typography.headlineMedium,
+                signoDe(t) + pesos(t.montoCentavos, t.moneda, compacto = true), style = MaterialTheme.typography.headlineMedium,
                 color = if (signoDe(t) == "+") ColoresNivel.ok else MaterialTheme.colorScheme.onSurface,
             )
             Fila("Fecha", fechaLarga(LocalDate.parse(t.fecha)))

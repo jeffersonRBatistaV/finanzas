@@ -1,5 +1,6 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -50,7 +51,7 @@ fun Dona(porciones: List<Porcion>, centro: String, subtitulo: String, diametro: 
     val total = porciones.sumOf { it.valor }.coerceAtLeast(1)
     val p = progresoAnimado(porciones.map { it.valor })
     val pista = com.jeffersonbatista.finanzas.ui.tema.Pista
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    val anillo: @Composable () -> Unit = {
         Box(Modifier.size(diametro), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(diametro)) {
                 val grosor = size.minDimension * 0.16f
@@ -71,7 +72,9 @@ fun Dona(porciones: List<Porcion>, centro: String, subtitulo: String, diametro: 
                 Text(subtitulo, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    }
+    val leyenda: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             porciones.take(7).forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).background(s.color, CircleShape))
@@ -79,6 +82,20 @@ fun Dona(porciones: List<Porcion>, centro: String, subtitulo: String, diametro: 
                     Text(s.etiqueta, Modifier.weight(1f).padding(end = 6.dp), style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text("${s.valor * 100 / total} %", style = MaterialTheme.typography.labelMedium)
                 }
+            }
+        }
+    }
+    // En pantallas angostas la leyenda va debajo: al lado partiría los nombres
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth < 300.dp) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                anillo()
+                leyenda(Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                anillo()
+                leyenda(Modifier.weight(1f))
             }
         }
     }
