@@ -28,6 +28,8 @@ import com.jeffersonbatista.finanzas.dominio.Compromiso
 import com.jeffersonbatista.finanzas.dominio.Compromisos
 import com.jeffersonbatista.finanzas.dominio.EstadoLimite
 import com.jeffersonbatista.finanzas.dominio.EstadoMascota
+import com.jeffersonbatista.finanzas.dominio.Guia
+import com.jeffersonbatista.finanzas.dominio.GuiaMascota
 import com.jeffersonbatista.finanzas.dominio.Mascota
 import com.jeffersonbatista.finanzas.dominio.Foto
 import com.jeffersonbatista.finanzas.dominio.PagoFijo
@@ -147,6 +149,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** La mascota, o null si aún no nació (nace al abrir el Panel). */
     val mascota: StateFlow<EstadoMascota?> = combine(foto, _hoy) { f, hoy ->
         Mascota.nacimiento(f.config)?.let { Mascota.calcular(f, it, hoy, f.config[Mascota.CLAVE_NOMBRE].orEmpty()) }
+    }.estado(null)
+
+    /** Qué hacer hoy para que coma y qué falta para el próximo nivel. */
+    val guiaMascota: StateFlow<GuiaMascota?> = combine(foto, _hoy, mascota) { f, hoy, m ->
+        m?.let { Guia.de(it, f.limite(hoy), f.compromisos(hoy)) }
     }.estado(null)
 
     fun nacerMascota() = viewModelScope.launch { repo.nacerMascota(LocalDate.now()) }

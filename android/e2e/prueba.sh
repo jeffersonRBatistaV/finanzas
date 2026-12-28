@@ -179,9 +179,16 @@ poner_cobro() {
 }
 # Cierra lo que pregunte al entrar, menos el ahorro, que se comprueba aparte
 cerrar_avisos() {
-  for _ in 1 2 3 4; do
+  for _ in 1 2 3 4 5; do
     if ver_texto "Todavía no"; then tocar_texto "Todavía no"
     elif ver_texto "Entendido"; then tocar_texto "Entendido"
+    elif ver_texto "Algo se mueve" || ver_texto "Continuar"; then
+      # Celebración a pantalla completa: primero el huevo, luego el dragón
+      captura 37a-celebracion-antes
+      sleep 4
+      captura 37b-celebracion
+      sigue_viva "celebración"
+      tocar_texto "Continuar"
     elif ver_texto "se va a llamar"; then
       # Al cumplir el ahorro, el huevo de la mascota eclosiona y pide nombre
       captura 37-eclosion
@@ -238,11 +245,16 @@ sleep 2
 abrir
 cerrar_avisos
 captura 30-panel-normal
-# La mascota: su detalle al tocarla
+# La mascota: su pantalla al tocarla
 if tocar_texto "Nivel "; then
   sleep 2
   sigue_viva "mascota"
   captura 36-mascota-detalle
+  ver_texto "Para subir al nivel" || bajar_hasta "Para subir al nivel" || { echo "No dice cómo subir de nivel"; exit 1; }
+  adb shell input swipe $((ANCHO / 2)) 1700 $((ANCHO / 2)) 500 400
+  sleep 1
+  captura 36b-mascota-camino
+  if adb logcat -d -s Dragon | grep "Sin 3D"; then echo "::warning::El emulador no pudo dibujar en 3D"; fi
   adb shell input keyevent KEYCODE_BACK
   sleep 1
 fi

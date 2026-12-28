@@ -7,6 +7,7 @@ import com.jeffersonbatista.finanzas.dominio.Cierres
 import com.jeffersonbatista.finanzas.dominio.Consejos
 import com.jeffersonbatista.finanzas.dominio.Foto
 import com.jeffersonbatista.finanzas.dominio.Limite
+import com.jeffersonbatista.finanzas.dominio.Guia
 import com.jeffersonbatista.finanzas.dominio.Mascota
 import com.jeffersonbatista.finanzas.dominio.Presupuesto
 import com.jeffersonbatista.finanzas.dominio.Quincena
@@ -83,7 +84,7 @@ object Herramientas {
         def("consejos", "Consejos calculados por la app a partir de tus datos."),
         def("analisis", "Comercios donde más gastas en la quincena, cobros recurrentes y cambios por categoría contra la quincena anterior.", P("fecha", "string", "Un día de la quincena; si falta, la actual")),
         def("efecto_de_gasto", "Qué pasa con el límite de hoy y de mañana si gastas un monto. Úsala para '¿puedo comprar X?'.", P("monto", "number", "Monto en pesos", true)),
-        def("mascota", "Estado de la mascota (dragón que come cuando ahorras): hambre, nivel, XP y últimos eventos."),
+        def("mascota", "Estado de la mascota (dragón que come cuando ahorras): hambre, nivel, XP, racha, qué hacer hoy para alimentarlo, cómo subir de nivel y últimos eventos."),
 
         def(
             "anotar_movimiento", "Propone anotar un movimiento a mano.",
@@ -305,6 +306,9 @@ object Herramientas {
                 buildJsonObject {
                     put("nombre", m.nombre); put("etapa", m.etapa.titulo); put("nivel", m.nivel); put("xp", m.xp)
                     put("hambre_0_100", m.hambre); put("animo", m.animo.name.lowercase())
+                    val g = Guia.de(m, f.limite(hoy), f.compromisos(hoy))
+                    put("racha_dias", m.racha); put("que_hacer_hoy", g.hoy); g.ahorro?.let { put("ahorro", it) }
+                    put("xp_para_subir_de_nivel", g.faltaXp); put("como_subir", JsonArray(g.caminos.map { JsonPrimitive(it) }))
                     put("ultimos_eventos", JsonArray(m.eventos.takeLast(8).map { JsonPrimitive("${it.fecha}: ${it.texto}") }))
                 }.toString()
             }

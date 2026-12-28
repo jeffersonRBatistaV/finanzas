@@ -76,6 +76,16 @@ class Preferencias(context: Context) {
         get() = sp.getInt("mascota_vistos", 0)
         set(v) = sp.edit().putInt("mascota_vistos", v).apply()
 
+    /** Última etapa de la mascota que ya viste (-1: ninguna todavía); si cambió, toca celebrar. */
+    var mascotaEtapaVista: Int
+        get() = sp.getInt("mascota_etapa_vista", -1)
+        set(v) = sp.edit().putInt("mascota_etapa_vista", v).apply()
+
+    /** Fecha del último ahorro ya celebrado (AAAA-MM-DD). */
+    var mascotaAhorroVisto: String
+        get() = sp.getString("mascota_ahorro_visto", "")!!
+        set(v) = sp.edit().putString("mascota_ahorro_visto", v).apply()
+
     var aporteAutomaticoApagado: Boolean
         get() = sp.getBoolean("aporte_automatico_apagado", false)
         set(v) = sp.edit().putBoolean("aporte_automatico_apagado", v).apply()

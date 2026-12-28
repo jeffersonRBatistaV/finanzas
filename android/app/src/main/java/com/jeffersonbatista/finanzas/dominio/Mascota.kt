@@ -37,6 +37,10 @@ data class EstadoMascota(
     val xpEnNivel: Int get() = xp - Mascota.xpPara(nivel)
     val xpDelNivel: Int get() = Mascota.xpPara(nivel + 1) - Mascota.xpPara(nivel)
 
+    /** Días seguidos cerrados dentro del límite, contando desde el último. */
+    val racha: Int get() = eventos.asReversed().asSequence()
+        .takeWhile { it.tipo != TipoEvento.DIA_MAL }.count { it.tipo == TipoEvento.DIA_BIEN }
+
     /** Lo que dice cuando no hay nada nuevo que contar. */
     val frase: String get() {
         val quien = nombre.ifBlank { "Tu dragón" }
@@ -80,11 +84,14 @@ object Mascota {
     /** XP total que hace falta para llegar al nivel [n]. */
     fun xpPara(n: Int): Int = XP_BASE * (n - 1) * (n - 1)
 
-    fun etapa(nivel: Int): Etapa = when {
-        nivel <= 1 -> Etapa.HUEVO
-        nivel <= 4 -> Etapa.CRIA
-        nivel <= 9 -> Etapa.JOVEN
-        else -> Etapa.ADULTO
+    fun etapa(nivel: Int): Etapa = Etapa.entries.last { nivel >= nivelDe(it) }
+
+    /** El nivel en que llega cada etapa. */
+    fun nivelDe(etapa: Etapa): Int = when (etapa) {
+        Etapa.HUEVO -> 0
+        Etapa.CRIA -> 2
+        Etapa.JOVEN -> 5
+        Etapa.ADULTO -> 10
     }
 
     fun animo(hambre: Int): Animo = when {

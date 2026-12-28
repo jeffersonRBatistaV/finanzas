@@ -10,7 +10,13 @@ app/src/main/java/com/jeffersonbatista/finanzas/
   dominio/           quincenas, límite diario, compromisos, cierre, consejos, duplicados, lector de PayPal
   notif/             alertas de tope, recordatorios, lector de notificaciones de PayPal
   sync/              trabajo de sincronización
-  ui/                pantallas en Compose
+  ui/                pantallas en Compose (ui/mascota/: dragón 3D con OpenGL ES 2)
+app/src/main/assets/mascota/   modelos 3D (.drg) y sombreadores
+arte/mascota/generar.py        genera los modelos con Blender 5.2:
+```
+
+```
+blender -b --factory-startup --python arte/mascota/generar.py -- app/src/main/assets/mascota
 ```
 
 ## Cómo funciona

@@ -258,11 +258,12 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                     when (ruta) {
                         "panel" -> TituloBarra("Quincena del ${rango(q)}", rango(q))
                         "analisis" -> TituloBarra("Análisis")
+                        "mascota" -> TituloBarra("Mascota")
                         else -> TituloBarra(DESTINOS.firstOrNull { it.ruta == ruta }?.nombre ?: "Finanzas")
                     }
                 },
                 navigationIcon = {
-                    if (ruta == "analisis") {
+                    if (ruta == "analisis" || ruta == "mascota") {
                         IconButton(onClick = { ir("panel") }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver al Panel") }
                     }
                 },
@@ -276,7 +277,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                 },
             )
         },
-        bottomBar = { BarraInferior(if (ruta == "analisis") "panel" else ruta, Modifier.hazeEffect(haze, VidrioBarra)) { ir(it) } },
+        bottomBar = { BarraInferior(if (ruta == "analisis" || ruta == "mascota") "panel" else ruta, Modifier.hazeEffect(haze, VidrioBarra)) { ir(it) } },
         floatingActionButton = {
             if (ruta == "panel" || ruta == "movimientos") {
                 ExtendedFloatingActionButton(
@@ -296,6 +297,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
                 composable("panel") { PantallaPanel(vm, { ir(it) }, padding) }
                 composable("movimientos") { PantallaMovimientos(vm, padding) }
                 composable("analisis") { PantallaAnalisis(vm, padding) }
+                composable("mascota") { com.jeffersonbatista.finanzas.ui.mascota.PantallaMascota(vm, padding) }
                 composable("plan") { PantallaPlan(vm, padding) }
                 composable("chat") { com.jeffersonbatista.finanzas.ui.pantallas.PantallaChat(vm, padding) }
                 composable("ajustes") { PantallaAjustes(vm, padding, pedirPermisoNotif) }
