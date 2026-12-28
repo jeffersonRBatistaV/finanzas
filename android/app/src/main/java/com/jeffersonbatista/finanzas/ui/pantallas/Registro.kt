@@ -138,12 +138,7 @@ fun DialogoRegistro(
                 )
             }
             if (tipo != "pago_tarjeta") {
-                OutlinedTextField(
-                    comercio, { comercio = it; if (categoriaSugerida) { categoria = null; categoriaSugerida = false } },
-                    label = { Text(when (tipo) { "reembolso" -> "De quién (ej. Viamar)"; "ingreso" -> "De dónde (ej. venta, trabajo extra)"; else -> "Comercio" }) },
-                    singleLine = true, modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-                )
+                // Encima del campo: debajo las taparía el teclado justo al escribir
                 if (tipo == "gasto" && inicial == null) {
                     val sugeridos = remember(comercios, comercio) { Sugerencias.para(comercios, comercio) }
                     if (sugeridos.isNotEmpty()) {
@@ -160,6 +155,12 @@ fun DialogoRegistro(
                         }
                     }
                 }
+                OutlinedTextField(
+                    comercio, { comercio = it; if (categoriaSugerida) { categoria = null; categoriaSugerida = false } },
+                    label = { Text(when (tipo) { "reembolso" -> "De quién (ej. Viamar)"; "ingreso" -> "De dónde (ej. venta, trabajo extra)"; else -> "Comercio" }) },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                )
                 if (tipo != "ingreso") {
                     Text("Categoría (si no eliges, se adivina)", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     FilaDeslizable {
