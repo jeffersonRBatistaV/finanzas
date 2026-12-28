@@ -163,6 +163,17 @@ private fun DialogoMeta(
     var aporte by remember { mutableStateOf(meta?.let { (it.aporteMensualCentavos / 100).toString() } ?: "") }
     val o = aCentavos(objetivo)
     val a = aCentavos(aporte.ifBlank { "0" })
+    var borrando by remember { mutableStateOf(false) }
+    if (borrando && meta != null) {
+        DialogoApp(
+            onDismissRequest = { borrando = false },
+            title = { Text("¿Borrar ${meta.nombre}?") },
+            text = { Text("Dejará de apartarse dinero para esta meta.") },
+            confirmButton = { Button(onClick = { borrar(meta); cerrar() }, colors = BotonBorrar()) { Text("Borrar") } },
+            dismissButton = { TextButton(onClick = { borrando = false }) { Text("Cancelar") } },
+        )
+        return
+    }
     DialogoApp(
         onDismissRequest = cerrar,
         title = { Text(if (meta == null) "Nueva meta" else "Editar meta") },
@@ -175,7 +186,7 @@ private fun DialogoMeta(
                 CampoMonto(objetivo, { objetivo = it }, etiqueta = "Meta (RD$)")
                 CampoMonto(aporte, { aporte = it }, etiqueta = "Aporte mensual (RD$)")
                 if (meta != null && meta.id != com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA) {
-                    TextButton(onClick = { borrar(meta); cerrar() }) {
+                    TextButton(onClick = { borrando = true }) {
                         Text("Borrar meta", color = MaterialTheme.colorScheme.error)
                     }
                 }

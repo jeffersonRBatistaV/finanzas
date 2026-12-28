@@ -342,6 +342,101 @@ sleep 1
 ir chat 60-chat
 tocar_texto "Cómo voy con mis metas" && sleep 4 && captura 61-chat-sin-servidor
 sigue_viva "chat sin servidor"
+
+# Borra lo que tenga el campo con el cursor
+vaciar() {
+  adb shell input keyevent 123
+  for _ in 1 2 3 4 5; do adb shell input keyevent 67 67 67 67 67 67 67 67 67 67; done
+}
+# Toca el campo de texto número $1 de la pantalla
+tocar_campo() {
+  coords_de "nada" >/dev/null
+  xy=$(python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+campos = re.findall(r'<node[^>]*class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', xml)
+if len(campos) >= int(sys.argv[2]):
+    a, b, c, d = map(int, campos[int(sys.argv[2]) - 1])
+    print((a + c) // 2, (b + d) // 2)
+PY
+)
+  [ -n "$xy" ] || { echo "No hay campo número $1"; return 1; }
+  adb shell input tap $xy
+  sleep 1
+}
+# ¿Está marcada la opción con ese texto?
+marcado() {
+  coords_de "nada" >/dev/null
+  python3 - "$OUT/ui.xml" "$1" <<'PY'
+import re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+nodos = []
+for n in re.findall(r'<node[^>]*>', xml):
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if b:
+        nodos.append((n, tuple(map(int, b.groups()))))
+textos = [b for n, b in nodos if f'text="{sys.argv[2]}"' in n]
+marcas = [b for n, b in nodos if 'checked="true"' in n or 'selected="true"' in n]
+dentro = lambda t, m: m[0] <= t[0] and m[1] <= t[1] and m[2] >= t[2] and m[3] >= t[3]
+sys.exit(0 if any(dentro(t, m) for t in textos for m in marcas) else 1)
+PY
+}
+fallo() { echo "$1"; captura fallo; exit 1; }
+
+# Al cambiar de comercio sugerido, la categoría cambia con él
+ir anotar 62-sugerido
+tocar_texto 'text="KFC"' || fallo "No sugirió KFC"
+sleep 1
+captura 62a-kfc
+marcado "Comida y delivery" || fallo "El comercio sugerido no trajo su categoría"
+tocar_texto 'text="KFC"' && sleep 1 && vaciar && sleep 1
+if marcado "Comida y delivery"; then fallo "La categoría de KFC se quedó sin KFC"; fi
+tocar_texto 'text="Shell"' || fallo "No sugirió Shell"
+sleep 1
+captura 62b-otro-sugerido
+marcado "Combustible" || fallo "Shell quedó con la categoría de otro comercio"
+# Mañana no se puede elegir
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+tocar_texto "Otro día" || fallo "No está Otro día"
+sleep 2
+captura 63-fecha
+coords_de "nada" >/dev/null
+python3 - "$OUT/ui.xml" "$(adb shell date +%Y-%m-%d | tr -d '\r')" <<'PY' || fallo "Deja elegir un día que no ha llegado"
+import datetime, re, sys
+xml = open(sys.argv[1], encoding="utf-8").read()
+hoy = datetime.date.fromisoformat(sys.argv[2])
+man = hoy + datetime.timedelta(days=1)
+if man.month == hoy.month:
+    nodos = [n for n in re.findall(r'<node[^>]*>', xml) if f"{man:%B} {man.day}, {man.year}" in n]
+    print("mañana:", nodos)
+    sys.exit(0 if nodos and all('enabled="false"' in n for n in nodos) else 1)
+PY
+tocar_texto 'text="Cancelar"' && sleep 1
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+tocar_texto 'text="Descartar"' || fallo "No preguntó antes de descartar"
+sleep 1
+
+# Lo que se probó en Ajustes no pisa lo que se decide después en Metas
+ir ajustes/dinero 64-aporte
+bajar_hasta "Aporte a Fondo"
+tocar_texto "Aporte a Fondo" && sleep 1
+tocar_campo 1 && vaciar && adb shell input text 3000 && sleep 1
+tocar_texto 'text="Listo"' && sleep 1
+ver_texto "Guardar cambios" || fallo "No quedó el aporte sin guardar"
+ir plan 64b-plan
+tocar_texto 'text="Editar"' && sleep 1
+tocar_campo 3 && vaciar && adb shell input text 8000 && sleep 1
+captura 64c-editar-meta
+tocar_texto 'text="Guardar"' && sleep 2
+cerrar_avisos
+ir ajustes/dinero 64d-aporte
+if ver_texto "Guardar cambios"; then fallo "El aporte viejo sigue esperando para pisar el nuevo"; fi
+bajar_hasta "Aporte a Fondo"
+captura 64e-aporte-nuevo
+ver_texto "8,000" || fallo "No se ve el aporte nuevo"
+
 # Con la letra grande del teléfono
 adb shell settings put system font_scale 1.3
 sleep 3
@@ -373,6 +468,29 @@ ir panel 09-panel-privado
 adb shell am broadcast -a android.appwidget.action.APPWIDGET_UPDATE -n $PKG/.widget.ReceptorWidget >/dev/null || true
 sleep 2
 sigue_viva "widget"
+
+# Un servidor que no existe: errores claros y reintentar. Nunca se usa el de verdad.
+ir ajustes/conexion 80-conexion
+tocar_campo 1 && vaciar && adb shell input text "https://servidor.invalid" && sleep 1
+tocar_campo 2 && adb shell input text "prueba" && sleep 1
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+ver_texto "https://servidor.invalid" || fallo "No se escribió la dirección de prueba"
+if grep -q "jeffersonbatista.lat" "$OUT/ui.xml"; then fallo "Sigue la dirección de verdad"; fi
+tocar_texto "Guardar y sincronizar"
+sleep 4
+captura 81-error-conexion
+ver_texto "No hay internet o la dirección" || fallo "El error de conexión no es claro"
+ir chat 82-chat-conectado
+tocar_texto "Cómo voy con mis metas"
+sleep 5
+captura 83-chat-error
+tocar_texto 'text="Reintentar"' || fallo "No ofrece reintentar"
+sleep 5
+captura 84-chat-reintento
+ver_texto 'text="Reintentar"' || fallo "Tras reintentar no quedó el aviso"
+[ "$(grep -o 'text="[^"]*Cómo voy con mis metas' "$OUT/ui.xml" | wc -l)" -eq 1 ] || fallo "Reintentar repitió la pregunta"
+sigue_viva "chat con error"
 
 if adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: (java|kotlin)" ; then
   echo "Hubo errores en el log"
