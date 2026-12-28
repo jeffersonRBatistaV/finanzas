@@ -182,7 +182,12 @@ fun Refrescable(vm: AppViewModel, arriba: Dp, contenido: @Composable BoxScope.()
 
 /** Hoja que sale de abajo, siempre por encima del teclado, con su acción principal fija al pie. Con [cambios], pregunta antes de cerrarse. */
 @Composable
-fun HojaApp(titulo: String, cerrar: () -> Unit, cambios: Boolean = false, pie: @Composable () -> Unit, contenido: @Composable () -> Unit) {
+fun HojaApp(
+    titulo: String, cerrar: () -> Unit, cambios: Boolean = false,
+    /** Ocupa el lugar del título cuando ya dice qué es la hoja. */
+    encabezado: (@Composable () -> Unit)? = null,
+    pie: @Composable () -> Unit, contenido: @Composable () -> Unit,
+) {
     var preguntar by remember { mutableStateOf(false) }
     val hayCambios by rememberUpdatedState(cambios)
     val alCerrar by rememberUpdatedState(cerrar)
@@ -210,7 +215,8 @@ fun HojaApp(titulo: String, cerrar: () -> Unit, cambios: Boolean = false, pie: @
             ) {
                 Column(Modifier.librarBotones().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (encabezado != null) Box(Modifier.weight(1f).padding(end = 4.dp)) { encabezado() }
+                        else Text(titulo, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         IconButton(onClick = salir) { Icon(Icons.Filled.Close, "Cerrar") }
                     }
                     Box(Modifier.weight(1f, fill = false)) { contenido() }

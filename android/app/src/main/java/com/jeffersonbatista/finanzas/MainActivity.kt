@@ -1,12 +1,14 @@
 package com.jeffersonbatista.finanzas
 
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.union
 import com.jeffersonbatista.finanzas.ui.pantallas.librarBotones
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.systemBars
-import com.jeffersonbatista.finanzas.ui.pantallas.LocalBarras
+import androidx.compose.foundation.layout.navigationBars
+import com.jeffersonbatista.finanzas.ui.pantallas.LocalInicioBotones
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -150,7 +152,17 @@ class MainActivity : FragmentActivity() {
         }
         if (vm.prefs.bloqueo && savedInstanceState == null) bloqueada.value = true
         setContent {
-            TemaFinanzas { CompositionLocalProvider(LocalBarras provides WindowInsets.systemBars.union(WindowInsets.tappableElement)) {
+            TemaFinanzas {
+                val raiz = LocalView.current
+                val densidad = LocalDensity.current
+                val botones = WindowInsets.navigationBars.union(WindowInsets.tappableElement)
+                CompositionLocalProvider(
+                    LocalInicioBotones provides {
+                        val p = IntArray(2)
+                        raiz.getLocationOnScreen(p)
+                        p[1] + raiz.height - botones.getBottom(densidad)
+                    },
+                ) {
                 val cerrada by bloqueada.collectAsStateWithLifecycle()
                 var bienvenida by androidx.compose.runtime.remember {
                     androidx.compose.runtime.mutableStateOf(!vm.prefs.configurado && !vm.prefs.bienvenidaVista)
@@ -164,7 +176,8 @@ class MainActivity : FragmentActivity() {
                         if (Build.VERSION.SDK_INT >= 33) permisoNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
-            } }
+                }
+            }
         }
     }
 

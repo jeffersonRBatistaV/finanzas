@@ -108,12 +108,22 @@ fun DialogoRegistro(
         }
     }
 
+    val tipos = @Composable {
+        FilaDeslizable {
+            TIPOS.forEach { (clave, nombre) ->
+                FilterChip(selected = tipo == clave, onClick = { tipo = clave }, label = { Text(nombre, maxLines = 1) })
+            }
+        }
+    }
+
     HojaApp(
         titulo = if (inicial == null) "Anotar" else "Corregir",
         cerrar = cerrar,
         cambios = if (inicial == null) monto.isNotBlank() || comercio.isNotBlank() || nota.isNotBlank()
         else monto != centavosEnPesos(inicial.montoCentavos) || comercio != inicial.comercio || nota != inicial.nota ||
             tipo != inicial.tipo || categoria != inicial.categoriaId || fecha.toString() != inicial.fecha,
+        // Al anotar, el tipo va en la línea del título: con el teclado abierto cada línea cuenta
+        encabezado = tipos.takeIf { inicial == null },
         pie = {
             Button(
                 enabled = valido, modifier = Modifier.fillMaxWidth().height(50.dp),
@@ -126,11 +136,7 @@ fun DialogoRegistro(
         },
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilaDeslizable {
-                TIPOS.forEach { (clave, nombre) ->
-                    FilterChip(selected = tipo == clave, onClick = { tipo = clave }, label = { Text(nombre, maxLines = 1) })
-                }
-            }
+            if (inicial != null) tipos()
             CampoCifra(monto, { monto = it }, Modifier.focusRequester(foco))
             if (inicial == null && tipo == "gasto" && fecha == LocalDate.now() && centavos != null && centavos > 0 && limite?.activo == true) {
                 Text(

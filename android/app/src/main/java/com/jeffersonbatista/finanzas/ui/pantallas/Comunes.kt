@@ -1,5 +1,12 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.navigationBars
@@ -79,20 +86,32 @@ fun Tarjeta(titulo: String? = null, modifier: Modifier = Modifier, accion: Strin
     }
 }
 
+/** Altura de la pantalla (px) donde empiezan los botones del teléfono, medida en la ventana principal. */
+val LocalInicioBotones = compositionLocalOf<() -> Int> { { Int.MAX_VALUE } }
+
 /**
- * Las barras del teléfono (arriba la hora, abajo los botones) medidas en la pantalla principal.
- * Un modal vive en su propia ventana y en algunos Android esa ventana dice que miden cero.
+ * Lo que esta ventana se mete debajo de los botones del teléfono. Un modal vive en su propia ventana: en unos
+ * Android termina encima de los botones y en otros debajo, y no siempre lo informa. Por eso se mide.
  */
-val LocalBarras = compositionLocalOf<WindowInsets> { WindowInsets(0, 0, 0, 0) }
-
-/** Para lo que va dentro de un modal: libra las barras y el teclado, aunque su ventana no los informe. */
 @Composable
-fun Modifier.librarBarras(): Modifier = windowInsetsPadding(WindowInsets.safeDrawing.union(LocalBarras.current))
+private fun Modifier.librar(informadas: WindowInsets): Modifier {
+    val vista = LocalView.current
+    val inicioBotones by rememberUpdatedState(LocalInicioBotones.current)
+    var solape by remember { mutableIntStateOf(0) }
+    return onGloballyPositioned {
+        val p = IntArray(2)
+        vista.getLocationOnScreen(p)
+        solape = (p[1] + vista.height - inicioBotones()).coerceAtLeast(0)
+    }.windowInsetsPadding(informadas.union(WindowInsets(0, 0, 0, solape)))
+}
 
-/** Solo la barra de botones de abajo; el fondo sigue hasta el borde. */
+/** Libra las barras del teléfono y el teclado. */
 @Composable
-fun Modifier.librarBotones(): Modifier =
-    windowInsetsPadding(WindowInsets.navigationBars.union(LocalBarras.current).only(WindowInsetsSides.Bottom))
+fun Modifier.librarBarras(): Modifier = librar(WindowInsets.safeDrawing)
+
+/** Solo los botones de abajo; el fondo sigue hasta el borde. */
+@Composable
+fun Modifier.librarBotones(): Modifier = librar(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
 
 /**
  * Diálogo para formularios. El de Material deja los botones detrás del teclado en pantallas pequeñas;
