@@ -76,8 +76,10 @@ fi
 adb install -r "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 # Los tres botones de abajo (atrás, inicio, recientes): la barra más alta que hay
-adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
-sleep 2
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
+sleep 3
+adb shell cmd overlay list | grep navbar || true
+adb shell dumpsys window | grep -iE "type=(navigationBars|tappableElement)" | sort -u | head -8 || true
 adb shell dumpsys window | grep -q "NavigationBar0" || { echo "El emulador no muestra la barra de botones"; exit 1; }
 adb logcat -G 8M
 adb logcat -c
@@ -93,6 +95,9 @@ for _ in 1 2 3; do adb shell input swipe $((ANCHO / 2)) $((ALTO * 3 / 5)) $((ANC
 captura 01b-bienvenida-abajo
 tocar_texto "Ahora no"
 sleep 3
+if adb shell uiautomator dump /sdcard/ui.xml >/dev/null && adb shell cat /sdcard/ui.xml | grep -q 'text="Empezar"'; then
+  echo "La bienvenida no se cerró: ¿el botón choca con los del teléfono?"; exit 1
+fi
 sigue_viva "panel"
 captura 02-panel
 

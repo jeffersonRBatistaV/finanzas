@@ -1,5 +1,8 @@
 package com.jeffersonbatista.finanzas
 
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.union
+import com.jeffersonbatista.finanzas.ui.pantallas.librarBotones
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
@@ -44,7 +47,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -148,7 +150,7 @@ class MainActivity : FragmentActivity() {
         }
         if (vm.prefs.bloqueo && savedInstanceState == null) bloqueada.value = true
         setContent {
-            TemaFinanzas { CompositionLocalProvider(LocalBarras provides WindowInsets.systemBars) {
+            TemaFinanzas { CompositionLocalProvider(LocalBarras provides WindowInsets.systemBars.union(WindowInsets.tappableElement)) {
                 val cerrada by bloqueada.collectAsStateWithLifecycle()
                 var bienvenida by androidx.compose.runtime.remember {
                     androidx.compose.runtime.mutableStateOf(!vm.prefs.configurado && !vm.prefs.bienvenidaVista)
@@ -372,7 +374,7 @@ private fun App(vm: AppViewModel, destinoPedido: MutableStateFlow<String?>, pedi
 private fun BarraInferior(activa: String, modifier: Modifier, anotar: () -> Unit, ir: (String) -> Unit) {
     Column(modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.9f)))
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().librarBotones().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
             DESTINOS.take(2).forEach { Pestana(it, activa == it.ruta, ir) }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 FilledIconButton(
