@@ -117,6 +117,9 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          # Con la barra de botones de abajo, como en un teléfono de verdad
+          pre-emulator-launch-script: |
+            for f in $(find "$HOME" -path '*/test.avd/config.ini' 2>/dev/null); do sed -i '/hw.mainKeys/d' "$f"; echo 'hw.mainKeys=no' >> "$f"; echo "Barra de botones: $f"; done
           script: sh android/e2e/prueba.sh finanzas.apk capturas anterior.apk
       - uses: actions/upload-artifact@v4
         if: always()

@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -65,7 +64,7 @@ fun HojaNotificaciones(vm: AppViewModel, cerrar: () -> Unit, ir: (String) -> Uni
 
     ModalBottomSheet(onDismissRequest = cerrar) {
         LazyColumn(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp).navigationBarsPadding(),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).librarBotones(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item { Text("Notificaciones", style = MaterialTheme.typography.titleLarge) }

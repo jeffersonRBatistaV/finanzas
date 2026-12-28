@@ -1,5 +1,9 @@
 package com.jeffersonbatista.finanzas
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import com.jeffersonbatista.finanzas.ui.pantallas.LocalBarras
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -144,7 +148,7 @@ class MainActivity : FragmentActivity() {
         }
         if (vm.prefs.bloqueo && savedInstanceState == null) bloqueada.value = true
         setContent {
-            TemaFinanzas {
+            TemaFinanzas { CompositionLocalProvider(LocalBarras provides WindowInsets.systemBars) {
                 val cerrada by bloqueada.collectAsStateWithLifecycle()
                 var bienvenida by androidx.compose.runtime.remember {
                     androidx.compose.runtime.mutableStateOf(!vm.prefs.configurado && !vm.prefs.bienvenidaVista)
@@ -158,7 +162,7 @@ class MainActivity : FragmentActivity() {
                         if (Build.VERSION.SDK_INT >= 33) permisoNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
-            }
+            } }
         }
     }
 

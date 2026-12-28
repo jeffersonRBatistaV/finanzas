@@ -75,6 +75,10 @@ if [ -n "$ANTERIOR" ] && [ -f "$ANTERIOR" ]; then
 fi
 adb install -r "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
+# Los tres botones de abajo (atrás, inicio, recientes): la barra más alta que hay
+adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton || true
+sleep 2
+adb shell dumpsys window | grep -q "NavigationBar0" || { echo "El emulador no muestra la barra de botones"; exit 1; }
 adb logcat -G 8M
 adb logcat -c
 
@@ -397,6 +401,9 @@ captura 62b-otro-sugerido
 # Sin teclado, para que se vean las categorías
 adb shell input keyevent KEYCODE_BACK
 sleep 1
+# El botón del pie queda por encima de los botones del teléfono (48 dp a densidad 420 = 126 px)
+pie=$(coords_de 'text="Guardar"' | cut -d' ' -f2)
+[ -n "$pie" ] && [ "$pie" -lt $((2340 - 126 - 40)) ] || fallo "Guardar choca con los botones del teléfono (y=$pie)"
 marcado "Combustible" || fallo "Shell quedó con la categoría de otro comercio"
 # Mañana no se puede elegir
 tocar_texto "Otro día" || fallo "No está Otro día"

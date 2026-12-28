@@ -1,5 +1,13 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalTextStyle
@@ -73,6 +80,21 @@ fun Tarjeta(titulo: String? = null, modifier: Modifier = Modifier, accion: Strin
 }
 
 /**
+ * Las barras del teléfono (arriba la hora, abajo los botones) medidas en la pantalla principal.
+ * Un modal vive en su propia ventana y en algunos Android esa ventana dice que miden cero.
+ */
+val LocalBarras = compositionLocalOf<WindowInsets> { WindowInsets(0, 0, 0, 0) }
+
+/** Para lo que va dentro de un modal: libra las barras y el teclado, aunque su ventana no los informe. */
+@Composable
+fun Modifier.librarBarras(): Modifier = windowInsetsPadding(WindowInsets.safeDrawing.union(LocalBarras.current))
+
+/** Solo la barra de botones de abajo; el fondo sigue hasta el borde. */
+@Composable
+fun Modifier.librarBotones(): Modifier =
+    windowInsetsPadding(WindowInsets.navigationBars.union(LocalBarras.current).only(WindowInsetsSides.Bottom))
+
+/**
  * Diálogo para formularios. El de Material deja los botones detrás del teclado en pantallas pequeñas;
  * este se encoge para quedar siempre encima. Un contenido largo debe traer su propio desplazamiento.
  */
@@ -86,7 +108,7 @@ fun DialogoApp(
     dismissButton: (@Composable () -> Unit)? = null,
 ) {
     Dialog(onDismissRequest, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().librarBarras().padding(16.dp), contentAlignment = Alignment.Center) {
             Surface(
                 Modifier.widthIn(max = 480.dp).fillMaxWidth(), shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.onSurface,

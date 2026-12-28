@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import com.jeffersonbatista.finanzas.ui.pantallas.librarBarras
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -98,7 +98,7 @@ fun PantallaCelebracion(m: EstadoMascota, c: Celebracion, cerrar: () -> Unit) {
             }
             if (cambio) LluviaDeMonedas(Modifier.fillMaxSize())
             Column(
-                Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+                Modifier.fillMaxSize().librarBarras().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
