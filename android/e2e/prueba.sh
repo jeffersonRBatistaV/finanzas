@@ -298,6 +298,62 @@ if ver_texto "Categoría (si no"; then adb shell input keyevent KEYCODE_BACK; sl
 ir ajustes 34-ajustes-normal
 ir ajustes/dinero 34b-dinero-normal
 ir chat 35-chat-normal
+
+# Con más datos y en los estados menos vistos
+anotar_gasto() {
+  ir anotar "$3"
+  tocar_texto "Monto (RD" && sleep 1 && adb shell input text "$1"
+  tocar_texto "Comercio" && sleep 1 && adb shell input text "$2"
+  sleep 1
+  tocar_texto "Guardar"
+  sleep 2
+  sigue_viva "anotar $2"
+}
+anotar_gasto 850 KFC 50-anotar
+anotar_gasto 1240.50 BRAVO 50-anotar
+anotar_gasto 390 UBER 50-anotar
+anotar_gasto 700 TIENDA%sNUEVA 50-anotar
+ir movimientos 51-movimientos-lleno
+# Bajar con el dedo sincroniza (aquí no hay servidor: debe avisar y seguir)
+adb shell input swipe 540 700 540 1700 300
+sleep 1
+captura 52-bajar-sincroniza
+sigue_viva "bajar para sincronizar"
+sleep 5
+tocar_texto "Bravo" && sleep 1
+if tocar_texto "Dividir en varias"; then sleep 1; captura 53-dividir; adb shell input keyevent KEYCODE_BACK; sleep 1; fi
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+ir movimientos 54-movimientos
+tocar_texto 'content-desc="Quincena anterior"' && sleep 1 && captura 55-quincena-vacia
+ir analisis 56-analisis-lleno
+adb shell input swipe 540 1700 540 500 400
+sleep 1
+captura 57-analisis-abajo
+ir plan 58-plan
+tocar_texto "Nueva meta" && sleep 1 && captura 59-nueva-meta
+adb shell input keyevent KEYCODE_BACK
+sleep 1
+ir chat 60-chat
+tocar_texto "Cómo voy con mis metas" && sleep 4 && captura 61-chat-sin-servidor
+sigue_viva "chat sin servidor"
+# Con la letra grande del teléfono
+adb shell settings put system font_scale 1.3
+sleep 3
+abrir
+cerrar_avisos
+captura 70-letra-panel
+adb shell input swipe 540 1700 540 500 400
+sleep 1
+captura 71-letra-panel-abajo
+ir movimientos 72-letra-movimientos
+ir plan 73-letra-plan
+ir ajustes 74-letra-ajustes
+ir ajustes/dinero 75-letra-dinero
+ir chat 76-letra-chat
+ir anotar 77-letra-anotar
+adb shell settings put system font_scale 1.0
+sleep 2
 adb shell wm size reset
 adb shell wm density reset
 sleep 2
