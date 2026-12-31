@@ -60,6 +60,10 @@ def chat_hoy(con: sqlite3.Connection, uso: str = "chat%") -> int:
 
 def _post(con: sqlite3.Connection, s: Settings, uso: str, cuerpo: dict) -> dict:
     """Llama a /chat/completions y anota los tokens en uso_ia."""
+    if "openrouter.ai" in s.ia_url:
+        # Razonar gasta max_tokens: corta el JSON del lector y deja vacío el chat.
+        # Es un parámetro propio de OpenRouter.
+        cuerpo = {**cuerpo, "reasoning": {"enabled": False}}
     req = urllib.request.Request(
         s.ia_url.rstrip("/") + "/chat/completions",
         data=json.dumps(cuerpo).encode(),
@@ -88,9 +92,6 @@ def _chat(con: sqlite3.Connection, s: Settings, uso: str, sistema: str, usuario:
         "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": usuario}],
     }
-    if "openrouter.ai" in s.ia_url:
-        # Razonar gasta max_tokens y corta el JSON. Es un parámetro propio de OpenRouter.
-        cuerpo["reasoning"] = {"enabled": False}
     datos = _post(con, s, uso, cuerpo)
     try:
         return json.loads(datos["choices"][0]["message"]["content"])
