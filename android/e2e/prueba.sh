@@ -77,10 +77,18 @@ adb install -r "$APK"
 adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 # Los tres botones de abajo (atrás, inicio, recientes): la barra más alta que hay
 adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton || true
+# Android 14 los dibuja en la ventana NavigationBar0; el 15, en la barra del lanzador. En los dos,
+# con botones la zona tocable de abajo mide 48 (con gestos es 0). El cambio tarda unos segundos.
+hay_botones() {
+  adb shell dumpsys window > "$OUT/ventanas.txt"
+  grep -q "NavigationBar0" "$OUT/ventanas.txt" ||
+    grep "type=tappableElement" "$OUT/ventanas.txt" | grep -qE "insetsSize=Insets\{left=0, top=0, right=0, bottom=(4[0-9]|[5-9][0-9]|[1-9][0-9][0-9])\}"
+}
 sleep 3
+for i in 1 2 3 4 5 6 7 8 9 10; do hay_botones && break; sleep 3; done
 adb shell cmd overlay list | grep navbar || true
 adb shell dumpsys window | grep -iE "type=(navigationBars|tappableElement)" | sort -u | head -8 || true
-adb shell dumpsys window | grep -q "NavigationBar0" || { echo "El emulador no muestra la barra de botones"; exit 1; }
+hay_botones || { echo "El emulador no muestra la barra de botones"; exit 1; }
 adb logcat -G 8M
 adb logcat -c
 
