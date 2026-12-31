@@ -116,10 +116,10 @@ class CompromisosTest {
         val f = foto(cortes = listOf(CorteTarjeta("c", 50_000, "2026-12-24")))
         assertEquals(50_000L, f.compromisos(d("2026-12-16")).first { it.tipo == TipoCompromiso.TARJETA }.falta)
         val pagada = foto(
-            listOf(Transaccion(id = "p", tipo = "pago_tarjeta", montoCentavos = 50_000, fecha = "2026-12-16")),
+            listOf(Transaccion(id = "p", tipo = "pago_tarjeta", montoCentavos = 50_000, fecha = "2026-12-22")),
             cortes = listOf(CorteTarjeta("c", 50_000, "2026-12-24")),
         )
-        assertTrue(pagada.compromisos(d("2026-12-17")).first { it.tipo == TipoCompromiso.TARJETA }.hecho)
+        assertTrue(pagada.compromisos(d("2026-12-23")).first { it.tipo == TipoCompromiso.TARJETA }.hecho)
     }
 
     @Test fun sinIngresosNoHayCompromisos() {
