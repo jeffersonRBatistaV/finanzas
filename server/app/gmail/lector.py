@@ -123,7 +123,7 @@ def categorizar_con_ia(con: sqlite3.Connection, s: Settings) -> int:
         return 0
     filas = con.execute(
         "SELECT DISTINCT comercio FROM transacciones WHERE categoria_id = 'otros' AND categoria_manual = 0 "
-        "AND borrado = 0 AND tipo = 'gasto' AND comercio != ''"
+        "AND borrado = 0 AND tipo IN ('gasto','consumo_credito') AND comercio != ''"
     ).fetchall()
     consultados = {f[0] for f in con.execute("SELECT clave FROM ia_comercios").fetchall()}
     nuevos = {}

@@ -161,7 +161,7 @@ class ResumenTest {
     @Test fun tarjetaYAhorro() {
         val p = Presupuesto()
         val cortes = listOf(CorteTarjeta("c", 6_269_035, "2026-11-24"))
-        val txs = listOf(tx("p", "pago_tarjeta", 1_200_000, "2026-11-20", cat = null))
+        val txs = listOf(tx("p", "pago_tarjeta", 1_200_000, "2026-11-22", cat = null))
         val t = Calculos.tarjeta(cortes, txs, p)
         assertEquals(5_069_035L, t.balanceEstimado)
         assertEquals(5, t.mesesRestantes)
@@ -169,6 +169,39 @@ class ResumenTest {
         val a = Calculos.ahorro(listOf(AporteAhorro("a", "2026-12-16", 275_000)), p, d("2026-12-16"))
         assertEquals(7, a.mesesRestantes)
         assertEquals(d("2027-07-16"), a.fechaEstimada)
+    }
+
+    @Test fun elAvisoDelBancoYaDescuentaLosPagosAnteriores() {
+        val cortes = listOf(CorteTarjeta("c", 2_000_000, "2026-12-25"))
+        val txs = listOf(
+            tx("a", "pago_tarjeta", 1_500_000, "2026-12-19", cat = null),   // antes del aviso: ya descontado
+            tx("b", "consumo_credito", 1_000_000, "2026-12-20"),
+            tx("c", "pago_tarjeta", 600_000, "2026-12-31", cat = null),
+        )
+        assertEquals(2_400_000L, Calculos.tarjeta(cortes, txs, Presupuesto()).balanceEstimado)
+    }
+
+    @Test fun balanceAjustadoSumaConsumosYRestaPagosPosteriores() {
+        val antes = listOf(
+            tx("a", "consumo_credito", 50_000, "2026-12-30"),
+            tx("b", "pago_tarjeta", 600_000, "2026-12-31", cat = null),
+        )
+        val b = BalanceTarjeta.nuevo(3_000_050, d("2026-12-31"), antes)
+        val p = Presupuesto.desde(mapOf(BalanceTarjeta.CLAVE to b.escribir()))
+        assertEquals(3_000_050L, Calculos.tarjeta(emptyList(), antes, p).balanceEstimado)
+        val despues = antes + listOf(
+            tx("c", "consumo_credito", 10_000, "2026-12-31"),
+            tx("d", "consumo_credito", 100, "2027-01-02", moneda = "USD"),
+            tx("e", "pago_tarjeta", 100_000, "2027-01-03", cat = null),
+        )
+        assertEquals(3_000_050L + 10_000 + 6_200 - 100_000, Calculos.tarjeta(emptyList(), despues, p).balanceEstimado)
+        assertEquals(null, Presupuesto.desde(mapOf(BalanceTarjeta.CLAVE to "roto")).balanceTarjeta)
+    }
+
+    @Test fun elCreditoCuentaComoGastoSinTocarLoViejo() {
+        assertTrue(Calculos.cuenta(tx("a", "consumo_credito", 100, "2026-12-28")))
+        assertFalse(Calculos.cuenta(tx("b", "consumo_credito", 100, "2026-12-27")))
+        assertFalse(Calculos.cuenta(tx("c", "consumo_credito", 100, "2026-12-30").copy(duplicadoDe = "x")))
     }
 
     @Test fun niveles() {

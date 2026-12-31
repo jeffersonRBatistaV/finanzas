@@ -297,8 +297,8 @@ private fun SeccionConexion(vm: AppViewModel) {
             u == null -> Text("Sin datos del servidor.", style = MaterialTheme.typography.bodySmall)
             !u.activa -> Text("Desactivada: falta la clave de la IA en el servidor.", style = MaterialTheme.typography.bodySmall)
             else -> {
-                // Precio de referencia de deepseek-chat: US$0.27 por millón de tokens de entrada y US$1.10 de salida
-                val costo = u.tokensEntradaMes * 0.27 / 1_000_000 + u.tokensSalidaMes * 1.10 / 1_000_000
+                // Precio de referencia de deepseek-v4.1-flash en OpenRouter: US$0.05 por millón de tokens de entrada y US$0.24 de salida
+                val costo = u.tokensEntradaMes * 0.05 / 1_000_000 + u.tokensSalidaMes * 0.24 / 1_000_000
                 Fila("Consultas este mes", "${u.llamadasMes} (hoy ${u.llamadasHoy})")
                 Fila("Tokens este mes", "${u.tokensEntradaMes + u.tokensSalidaMes}")
                 Fila("Costo aproximado", "US$" + "%.4f".format(costo))

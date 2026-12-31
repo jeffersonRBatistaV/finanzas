@@ -7,6 +7,8 @@ import com.jeffersonbatista.finanzas.data.local.META_EMERGENCIA
 import com.jeffersonbatista.finanzas.data.local.Meta
 import com.jeffersonbatista.finanzas.data.local.Transaccion
 import java.time.LocalDate
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlin.math.ceil
@@ -24,6 +26,8 @@ data class Presupuesto(
     val arrastre: Boolean = false,
     /** Interés anual de la tarjeta, en %. 0 si no se sabe. */
     val tasaTarjetaAnual: Double = 0.0,
+    /** Balance de la tarjeta que escribiste según el banco; desde ahí se suman consumos y se restan pagos. */
+    val balanceTarjeta: BalanceTarjeta? = null,
 ) {
     companion object {
         val CLAVES = mapOf(
@@ -45,8 +49,34 @@ data class Presupuesto(
                 tasaUsdDop = config["tasa_usd_dop"]?.toDoubleOrNull() ?: d.tasaUsdDop,
                 arrastre = config["arrastre_sobrantes"] == "1",
                 tasaTarjetaAnual = config["tasa_tarjeta_anual"]?.toDoubleOrNull() ?: 0.0,
+                balanceTarjeta = BalanceTarjeta.leer(config[BalanceTarjeta.CLAVE]),
             )
         }
+    }
+}
+
+/** Balance real de la tarjeta en una fecha. Los movimientos de ese mismo día que ya estaban van en [incluidos]. */
+@Serializable
+data class BalanceTarjeta(
+    @SerialName("monto_centavos") val montoCentavos: Long,
+    val fecha: String,
+    val incluidos: List<String> = emptyList(),
+) {
+    /** Movimiento posterior al ajuste: todavía no está en [montoCentavos]. */
+    fun falta(t: Transaccion) = t.fecha > fecha || (t.fecha == fecha && t.id !in incluidos)
+
+    fun escribir(): String = JSON.encodeToString(this)
+
+    companion object {
+        const val CLAVE = "balance_tarjeta"
+        private val JSON = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+        fun leer(texto: String?): BalanceTarjeta? =
+            if (texto.isNullOrBlank()) null
+            else runCatching { JSON.decodeFromString<BalanceTarjeta>(texto).also { LocalDate.parse(it.fecha) } }.getOrNull()
+
+        fun nuevo(montoCentavos: Long, hoy: LocalDate, txs: List<Transaccion>) =
+            BalanceTarjeta(montoCentavos, hoy.toString(), txs.filter { it.fecha == hoy.toString() && Calculos.mueveTarjeta(it) }.map { it.id })
     }
 }
 
@@ -65,6 +95,9 @@ data class EstadoTarjeta(
     val pagadoDesdeCorte: Long,
     val balanceEstimado: Long?,
     val mesesRestantes: Int?,
+    val consumidoDesdeCorte: Long = 0,
+    /** Día en que escribiste el balance del banco; null si se parte del aviso de corte. */
+    val ajustado: LocalDate? = null,
 )
 
 data class EstadoAhorro(
@@ -100,16 +133,26 @@ data class ResumenPanel(
 object Calculos {
     const val UMBRAL_AVISO = 0.8
     const val DIAS_CORTE_A_LIMITE = 20L
+    /** El aviso del banco llega unos 3 días antes del límite y ya descuenta los pagos hechos hasta entonces. */
+    const val DIAS_AVISO_A_LIMITE = 3L
+    /** Antes de esta fecha los consumos con crédito no contaban: así no cambian las quincenas ya cerradas. */
+    const val CREDITO_CUENTA_DESDE = "2026-12-28"
 
     fun enPesosDop(t: Transaccion, tasa: Double): Long =
         if (t.moneda == "USD") (t.montoCentavos * tasa).roundToLong() else t.montoCentavos
 
+    /** Gasto con cualquier medio de pago: también la tarjeta de crédito. */
+    fun esGasto(t: Transaccion) = t.tipo == "gasto" || (t.tipo == "consumo_credito" && t.fecha >= CREDITO_CUENTA_DESDE)
+
     /** Cuenta para topes: gastos y reembolsos vivos que no son duplicados. */
-    fun cuenta(t: Transaccion) = !t.borrado && t.duplicadoDe == null && (t.tipo == "gasto" || t.tipo == "reembolso")
+    fun cuenta(t: Transaccion) = !t.borrado && t.duplicadoDe == null && (esGasto(t) || t.tipo == "reembolso")
+
+    /** Sube o baja lo que debes en la tarjeta. */
+    fun mueveTarjeta(t: Transaccion) = !t.borrado && (t.tipo == "consumo_credito" || t.tipo == "pago_tarjeta")
 
     /** Gasto que la app no supo clasificar y que nadie ha revisado. */
     fun porClasificar(t: Transaccion) =
-        cuenta(t) && t.tipo == "gasto" && t.categoriaId == CATEGORIA_POR_DEFECTO && !t.categoriaManual
+        cuenta(t) && esGasto(t) && t.categoriaId == CATEGORIA_POR_DEFECTO && !t.categoriaManual
 
     private val JSON_PARTES = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
 
@@ -176,16 +219,24 @@ object Calculos {
         }
     }
 
+    /**
+     * Lo que debes hoy: el balance que escribiste (o, si no hay, el del último aviso de corte),
+     * más los consumos y menos los pagos que ese balance todavía no incluye.
+     */
     fun tarjeta(cortes: List<CorteTarjeta>, txs: List<Transaccion>, p: Presupuesto): EstadoTarjeta {
         val corte = cortes.filter { !it.borrado }.maxByOrNull { it.fechaLimite }
-            ?: return EstadoTarjeta(null, null, 0, null, null)
-        val limite = LocalDate.parse(corte.fechaLimite)
-        val desde = limite.minusDays(DIAS_CORTE_A_LIMITE)
-        val pagado = txs.filter { !it.borrado && it.tipo == "pago_tarjeta" && !LocalDate.parse(it.fecha).isBefore(desde) }
-            .sumOf { it.montoCentavos }
-        val balance = maxOf(corte.balanceCentavos - pagado, 0)
+        val limite = corte?.let { LocalDate.parse(it.fechaLimite) }
+        val ajuste = p.balanceTarjeta
+        val base = ajuste?.montoCentavos ?: corte?.balanceCentavos ?: return EstadoTarjeta(null, null, 0, null, null)
+        fun suma(tipo: String, dias: Long) = txs.filter {
+            mueveTarjeta(it) && it.tipo == tipo &&
+                (ajuste?.falta(it) ?: !LocalDate.parse(it.fecha).isBefore(limite!!.minusDays(dias)))
+        }.sumOf { enPesosDop(it, p.tasaUsdDop) }
+        val pagado = suma("pago_tarjeta", DIAS_AVISO_A_LIMITE)
+        val consumido = suma("consumo_credito", DIAS_CORTE_A_LIMITE)
+        val balance = maxOf(base + consumido - pagado, 0)
         val meses = if (p.pagoTarjetaMensual > 0) ceil(balance.toDouble() / p.pagoTarjetaMensual).toInt() else null
-        return EstadoTarjeta(corte.balanceCentavos, limite, pagado, balance, meses)
+        return EstadoTarjeta(base, limite, pagado, balance, meses, consumido, ajuste?.let { LocalDate.parse(it.fecha) })
     }
 
     fun ahorro(aportes: List<AporteAhorro>, p: Presupuesto, hoy: LocalDate): EstadoAhorro {

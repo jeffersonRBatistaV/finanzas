@@ -75,7 +75,7 @@ private val NOMBRE_TIPO = mapOf(
     "reembolso" to "Reembolso",
     "ingreso" to "Ingreso",
     "pago_tarjeta" to "Pago a la tarjeta",
-    "consumo_credito" to "Consumo con tarjeta de crédito (no suma)",
+    "consumo_credito" to "Consumo con tarjeta de crédito",
 )
 private val NOMBRE_FUENTE = mapOf(
     "popular" to "Banco Popular",
@@ -201,7 +201,7 @@ private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Un
             when {
                 sinCategoria -> ColoresNivel.aviso
                 entra -> ColoresNivel.ok
-                t.tipo == "gasto" -> colorDeCategoria(t.categoriaId)
+                Calculos.esGasto(t) -> colorDeCategoria(t.categoriaId)
                 else -> Tinta
             },
         )
@@ -214,7 +214,7 @@ private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Un
                 Text(
                     when {
                         sinCategoria -> "Elige su categoría"
-                        t.tipo == "gasto" -> categoria ?: "Otros"
+                        Calculos.esGasto(t) -> categoria ?: "Otros"
                         else -> NOMBRE_TIPO[t.tipo] ?: t.tipo
                     },
                     Modifier.weight(1f, fill = false), style = MaterialTheme.typography.bodySmall,
@@ -229,14 +229,14 @@ private fun FilaMovimiento(t: Transaccion, categoria: String?, alTocar: () -> Un
             fontFamily = Bricolage, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge, maxLines = 1,
             color = when {
                 entra -> ColoresNivel.ok
-                t.tipo == "consumo_credito" -> MaterialTheme.colorScheme.onSurfaceVariant
+                t.tipo == "consumo_credito" && !Calculos.esGasto(t) -> MaterialTheme.colorScheme.onSurfaceVariant
                 else -> MaterialTheme.colorScheme.onSurface
             },
         )
     }
 }
 
-private fun signoDe(t: Transaccion) = when (t.tipo) { "reembolso", "ingreso" -> "+"; "consumo_credito" -> ""; else -> "-" }
+private fun signoDe(t: Transaccion) = when (t.tipo) { "reembolso", "ingreso" -> "+"; "consumo_credito" -> if (Calculos.esGasto(t)) "-" else ""; else -> "-" }
 
 @Composable
 private fun HojaMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppViewModel, cerrar: () -> Unit) {
@@ -276,11 +276,11 @@ private fun HojaMovimiento(t: Transaccion, cats: List<Categoria>, vm: AppViewMod
             Fila("Origen", NOMBRE_FUENTE[t.fuente] ?: t.fuente)
             if (t.alias.isNotBlank()) Fila("También aparece como", t.alias)
             if (t.pendiente) Fila("Estado", "Falta sincronizar")
-            if (t.tipo == "gasto" || t.tipo == "reembolso") {
+            if (Calculos.esGasto(t) || t.tipo == "reembolso") {
                 Text("Categoría", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall)
                 SelectorCategoria(cats, t.categoriaId) { vista.vibrarHecho(); vm.cambiarCategoria(t.copy(nota = nota), it); cerrar() }
             }
-            if (t.tipo == "gasto") {
+            if (Calculos.esGasto(t)) {
                 val nombres = cats.associate { it.id to it.nombre }
                 val reparto = Calculos.repartir(t)
                 if (reparto.size > 1) {

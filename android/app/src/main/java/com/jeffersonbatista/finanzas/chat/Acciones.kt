@@ -1,6 +1,7 @@
 package com.jeffersonbatista.finanzas.chat
 
 import com.jeffersonbatista.finanzas.data.local.Transaccion
+import com.jeffersonbatista.finanzas.dominio.Calculos
 import com.jeffersonbatista.finanzas.dominio.Cierres
 import com.jeffersonbatista.finanzas.dominio.Compromisos
 import com.jeffersonbatista.finanzas.dominio.Foto
@@ -74,7 +75,7 @@ object Acciones {
             }
             "dividir_movimiento" -> {
                 val t = movimiento() ?: return mal("no existe ese movimiento")
-                if (t.tipo != "gasto") return mal("solo se dividen gastos")
+                if (!Calculos.esGasto(t)) return mal("solo se dividen gastos")
                 val partes = a.lista("partes")
                 if (partes.size < 2) return mal("hacen falta al menos 2 partes")
                 val textos = partes.map { pa ->

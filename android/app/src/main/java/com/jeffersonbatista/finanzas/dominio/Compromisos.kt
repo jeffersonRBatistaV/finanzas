@@ -175,7 +175,7 @@ object Compromisos {
         val id = idPago(pf, vence)
         val anotado = txs.firstOrNull { !it.borrado && it.id == id }
         val delBanco = txs.firstOrNull {
-            Calculos.cuenta(it) && it.tipo == "gasto" && it.fuente != "manual" &&
+            Calculos.cuenta(it) && Calculos.esGasto(it) && it.fuente != "manual" &&
                 ChronoUnit.DAYS.between(vence, LocalDate.parse(it.fecha)) in -7L..DIAS_ATRASO &&
                 parecidoMonto(Calculos.enPesosDop(it, tasa), pf.montoCentavos) &&
                 nombresParecidos(it.comercio, it.alias, pf.comercio.ifBlank { pf.nombre })
@@ -194,7 +194,7 @@ object Compromisos {
         val clave = Analisis.claveComercio(rc.comercio)
         if (pagos.any { nombresParecidos(rc.comercio, "", it.comercio.ifBlank { it.nombre }) }) return@mapNotNull null
         val cobrado = txs.filter {
-            Calculos.cuenta(it) && it.tipo == "gasto" && Analisis.claveComercio(it.comercio) == clave &&
+            Calculos.cuenta(it) && Calculos.esGasto(it) && Analisis.claveComercio(it.comercio) == clave &&
                 q.contiene(LocalDate.parse(it.fecha)) && parecidoMonto(Calculos.enPesosDop(it, tasa), rc.montoTipico)
         }.maxByOrNull { it.fecha }
         when {
@@ -238,7 +238,7 @@ object Compromisos {
             val pf = pagos.firstOrNull { manual.id.startsWith("pago-${it.id}-") }
             val nombre = pf?.comercio?.ifBlank { null } ?: manual.comercio
             txs.any {
-                Calculos.cuenta(it) && it.tipo == "gasto" && it.fuente != "manual" && it.moneda == manual.moneda &&
+                Calculos.cuenta(it) && Calculos.esGasto(it) && it.fuente != "manual" && it.moneda == manual.moneda &&
                     it.montoCentavos == manual.montoCentavos &&
                     abs(ChronoUnit.DAYS.between(LocalDate.parse(it.fecha), LocalDate.parse(manual.fecha))) <= DIAS_BANCO_TARDE &&
                     nombresParecidos(it.comercio, it.alias, nombre)

@@ -83,9 +83,9 @@ class Alertas(private val context: Context, private val repo: Repositorio) {
             val tasa = presupuesto.tasaUsdDop
             val listaCats = repo.todasLasCategorias()
             val cats = (if (presupuesto.arrastre) Calculos.conArrastre(listaCats, todas, q, tasa) else listaCats).associateBy { it.id }
-            nuevas.filter { it.tipo == "gasto" && Calculos.cuenta(it) && q.contiene(LocalDate.parse(it.fecha)) }
+            nuevas.filter { Calculos.esGasto(it) && Calculos.cuenta(it) && q.contiene(LocalDate.parse(it.fecha)) }
                 .forEach { t -> evaluar(t, todas, cats, q, tasa) }
-            if (nuevas.any { it.tipo == "gasto" && Calculos.cuenta(it) && it.fecha == hoy.toString() }) avisarLimite(hoy)
+            if (nuevas.any { Calculos.esGasto(it) && Calculos.cuenta(it) && it.fecha == hoy.toString() }) avisarLimite(hoy)
         }
         repo.marcarAlertadas(nuevas.map { it.id })
     }

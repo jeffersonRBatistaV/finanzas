@@ -226,7 +226,7 @@ object Herramientas {
                 .filter { t -> hasta == null || !LocalDate.parse(t.fecha).isAfter(hasta) }
                 .filter { t -> texto == null || listOf(t.comercio, t.alias, t.nota).any { normalizar(it).contains(texto) } }
                 .filter { t -> cat == null || t.categoriaId == cat || Calculos.repartir(t).any { it.first == cat } }
-                .filter { t -> tipo == null || t.tipo == tipo }
+                .filter { t -> tipo == null || t.tipo == tipo || (tipo == "gasto" && Calculos.esGasto(t)) }
                 .sortedByDescending { it.fecha }
                 .toList()
             buildJsonObject {
@@ -264,9 +264,11 @@ object Herramientas {
         "tarjeta" -> {
             val t = Calculos.tarjeta(f.cortes, f.transacciones, f.presupuesto)
             buildJsonObject {
-                t.balanceCorte?.let { put("balance_al_corte", p(it)) }
+                t.balanceCorte?.let { put(if (t.ajustado != null) "balance_segun_banco" else "balance_al_corte", p(it)) }
+                t.ajustado?.let { put("fecha_balance_segun_banco", it.toString()) }
+                put("comprado_desde_entonces", p(t.consumidoDesdeCorte))
                 t.fechaLimite?.let { put("fecha_limite", it.toString()) }
-                put("pagado_desde_corte", p(t.pagadoDesdeCorte))
+                put("pagado_desde_entonces", p(t.pagadoDesdeCorte))
                 t.balanceEstimado?.let { put("balance_estimado", p(it)) }
                 t.mesesRestantes?.let { put("meses_para_salir", it) }
                 put("pago_mensual_previsto", p(f.presupuesto.pagoTarjetaMensual))

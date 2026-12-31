@@ -13,9 +13,13 @@ from app.db import leer_config
 from app.dominio.quincena import Quincena, quincena_de
 
 UMBRAL_AVISO = 0.8
-# El corte suele caer unos 20 días antes de la fecha límite: los pagos desde entonces
-# se restan del balance del corte.
+# El corte suele caer unos 20 días antes de la fecha límite: los consumos desde entonces se suman.
 DIAS_CORTE_A_LIMITE = 20
+# El aviso del banco llega unos 3 días antes del límite y ya descuenta los pagos hechos hasta entonces.
+DIAS_AVISO_A_LIMITE = 3
+# Los consumos con tarjeta de crédito cuentan como gasto desde esta fecha (igual que en la app).
+CREDITO_CUENTA_DESDE = "2026-12-28"
+ES_GASTO = f"(tipo = 'gasto' OR (tipo = 'consumo_credito' AND fecha >= '{CREDITO_CUENTA_DESDE}'))"
 
 
 @dataclass
@@ -85,7 +89,7 @@ def repartir(categoria_id: str | None, monto: int, partes: str) -> list[tuple[st
 def gasto_por_categoria(con: sqlite3.Connection, q: Quincena, tasa: float) -> dict[str, int]:
     filas = con.execute(
         "SELECT categoria_id, tipo, monto_centavos, moneda, partes FROM transacciones "
-        "WHERE borrado = 0 AND duplicado_de IS NULL AND tipo IN ('gasto','reembolso') "
+        f"WHERE borrado = 0 AND duplicado_de IS NULL AND (tipo = 'reembolso' OR {ES_GASTO}) "
         "AND fecha BETWEEN ? AND ?",
         (q.inicio.isoformat(), q.fin.isoformat()),
     ).fetchall()
@@ -122,6 +126,18 @@ class EstadoTarjeta:
     balance_estimado: float | None
     pago_mensual: float
     meses_restantes: int | None
+    consumido_desde_corte: float = 0
+    ajustado: str | None = None  # día en que se escribió el balance del banco en la app
+
+
+def _balance_ajustado(conf: dict[str, str]) -> dict | None:
+    """Balance escrito en la app: {"monto_centavos", "fecha", "incluidos"}."""
+    try:
+        b = json.loads(conf.get("balance_tarjeta") or "")
+        return {"monto": int(b["monto_centavos"]), "fecha": date.fromisoformat(b["fecha"]).isoformat(),
+                "incluidos": set(b.get("incluidos") or [])}
+    except (ValueError, TypeError, KeyError):
+        return None
 
 
 def estado_tarjeta(con: sqlite3.Connection, conf: dict[str, str]) -> EstadoTarjeta:
@@ -130,19 +146,31 @@ def estado_tarjeta(con: sqlite3.Connection, conf: dict[str, str]) -> EstadoTarje
         "SELECT balance_centavos, fecha_limite FROM cortes_tarjeta WHERE borrado = 0 "
         "ORDER BY fecha_limite DESC LIMIT 1"
     ).fetchone()
-    if corte is None:
+    ajuste = _balance_ajustado(conf)
+    if corte is None and ajuste is None:
         return EstadoTarjeta(None, None, 0, None, pago_mensual, None)
-    desde = date.fromisoformat(corte["fecha_limite"]) - timedelta(days=DIAS_CORTE_A_LIMITE)
-    pagado = con.execute(
-        "SELECT COALESCE(SUM(monto_centavos), 0) FROM transacciones "
-        "WHERE borrado = 0 AND tipo = 'pago_tarjeta' AND fecha >= ?",
-        (desde.isoformat(),),
-    ).fetchone()[0]
-    balance = max(corte["balance_centavos"] - pagado, 0)
+    limite = date.fromisoformat(corte["fecha_limite"]) if corte else None
+    tasa = float(conf["tasa_usd_dop"])
+
+    def suma(tipo: str, dias: int) -> int:
+        desde = ajuste["fecha"] if ajuste else (limite - timedelta(days=dias)).isoformat()
+        filas = con.execute(
+            "SELECT id, fecha, monto_centavos, moneda FROM transacciones "
+            "WHERE borrado = 0 AND tipo = ? AND fecha >= ?", (tipo, desde),
+        ).fetchall()
+        return sum(
+            _centavos_dop(f["monto_centavos"], f["moneda"], tasa) for f in filas
+            if not (ajuste and f["fecha"] == ajuste["fecha"] and f["id"] in ajuste["incluidos"])
+        )
+
+    base = ajuste["monto"] if ajuste else corte["balance_centavos"]
+    pagado = suma("pago_tarjeta", DIAS_AVISO_A_LIMITE)
+    consumido = suma("consumo_credito", DIAS_CORTE_A_LIMITE)
+    balance = max(base + consumido - pagado, 0)
     meses = math.ceil(balance / 100 / pago_mensual) if pago_mensual > 0 else None
     return EstadoTarjeta(
-        _pesos(corte["balance_centavos"]), corte["fecha_limite"], _pesos(pagado),
-        _pesos(balance), pago_mensual, meses,
+        _pesos(base), limite.isoformat() if limite else None, _pesos(pagado),
+        _pesos(balance), pago_mensual, meses, _pesos(consumido), ajuste["fecha"] if ajuste else None,
     )
 
 
@@ -224,7 +252,7 @@ def resumen(con: sqlite3.Connection, hoy: date) -> Resumen:
     extra = round(extra_c / 100, 2)
     sin_categoria = con.execute(
         "SELECT COUNT(*) FROM transacciones WHERE borrado = 0 AND duplicado_de IS NULL "
-        "AND tipo = 'gasto' AND categoria_id = 'otros' AND categoria_manual = 0 "
+        f"AND {ES_GASTO} AND categoria_id = 'otros' AND categoria_manual = 0 "
         "AND fecha BETWEEN ? AND ?",
         (q.inicio.isoformat(), q.fin.isoformat()),
     ).fetchone()[0]

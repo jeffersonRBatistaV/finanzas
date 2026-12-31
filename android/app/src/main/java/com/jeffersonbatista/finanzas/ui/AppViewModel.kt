@@ -25,6 +25,7 @@ import com.jeffersonbatista.finanzas.data.local.Transaccion
 import com.jeffersonbatista.finanzas.dominio.AlertaInicio
 import com.jeffersonbatista.finanzas.dominio.AlertasInicio
 import com.jeffersonbatista.finanzas.dominio.Analisis
+import com.jeffersonbatista.finanzas.dominio.BalanceTarjeta
 import com.jeffersonbatista.finanzas.dominio.Compromiso
 import com.jeffersonbatista.finanzas.dominio.Compromisos
 import com.jeffersonbatista.finanzas.dominio.EstadoLimite
@@ -417,6 +418,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun borrarCategoria(c: Categoria) = viewModelScope.launch { repo.borrarCategoria(c); cambioLocal() }
 
     fun guardarPagoFijo(p: PagoFijo) = viewModelScope.launch { repo.guardarPagoFijo(p); cambioLocal() }
+
+    /** El balance que dice el banco: desde aquí la app suma consumos y resta pagos. */
+    fun ajustarBalanceTarjeta(montoCentavos: Long) = viewModelScope.launch {
+        val b = BalanceTarjeta.nuevo(montoCentavos, LocalDate.now(), repo.todasLasTransacciones())
+        repo.guardarConfig(BalanceTarjeta.CLAVE, b.escribir()); cambioLocal()
+    }
 
     fun guardarConfig(clave: String, valor: String) = viewModelScope.launch {
         borrador.valores.remove(clave)

@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jeffersonbatista.finanzas.dominio.aCentavos
+import com.jeffersonbatista.finanzas.dominio.centavosEnPesos
 import com.jeffersonbatista.finanzas.dominio.pesos
 import com.jeffersonbatista.finanzas.ui.AppViewModel
 import java.time.LocalDate
@@ -81,21 +82,23 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
         Tarjeta("Tarjeta de crédito", accion = "Anotar pago", alAccionar = { dialogo = "tarjeta" }) {
             if (t.balanceCorte == null) {
                 Text(
-                    "Aquí verás tu balance cuando llegue el aviso de corte del banco. No tienes que anotar nada.",
+                    "Escribe lo que debes hoy según el banco. Desde ahí la app suma tus compras y resta tus pagos.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
                 if (t.balanceEstimado == 0L) Text("No debes nada", style = MaterialTheme.typography.headlineSmall, color = ColoresNivel.ok)
                 else Text(pesos(t.balanceEstimado ?: 0L, compacto = true), style = MaterialTheme.typography.headlineSmall)
-                Fila("Balance del último corte", pesos(t.balanceCorte, compacto = true))
-                Fila("Pagado desde el corte", pesos(t.pagadoDesdeCorte, compacto = true))
+                Fila(t.ajustado?.let { "Balance del banco, ${fechaCorta(it)}" } ?: "Balance del último aviso", pesos(t.balanceCorte, compacto = true))
+                Fila("Compras desde entonces", "+" + pesos(t.consumidoDesdeCorte, compacto = true))
+                Fila("Pagos desde entonces", "-" + pesos(t.pagadoDesdeCorte, compacto = true))
                 t.fechaLimite?.let { Fila("Fecha límite", fechaCorta(it)) }
                 if (t.balanceEstimado != 0L) Fila("Pago mensual planeado", pesos(p.pagoTarjetaMensual, compacto = true))
                 Text(
-                    "Se actualiza con el aviso mensual del banco. Anotar un pago solo sirve para verlo al día antes.",
+                    "El banco no avisa por correo de tus pagos, intereses ni cargos. Anota los pagos y ajusta el balance cuando no coincida.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            OutlinedButton(onClick = { dialogo = "balance" }, modifier = Modifier.fillMaxWidth()) { Text("Ajustar balance") }
         }
 
         t.balanceEstimado?.takeIf { it > 0L && p.pagoTarjetaMensual > 0L }?.let { TarjetaSalida(it, p, vm) }
@@ -111,6 +114,9 @@ fun PantallaPlan(vm: AppViewModel, padding: PaddingValues) {
         "tarjeta" -> DialogoMonto("Pago a la tarjeta", p.pagoTarjetaMensual, cerrar = { dialogo = null }) { monto ->
             vm.anotar("pago_tarjeta", monto, LocalDate.now(), "Pago tarjeta de crédito", null, "")
         }
+        "balance" -> DialogoMonto(
+            "¿Cuánto debes hoy?", resumen.tarjeta.balanceEstimado ?: 0L, cerrar = { dialogo = null }, permiteCero = true,
+        ) { monto -> vm.ajustarBalanceTarjeta(monto) }
         "meta" -> DialogoMeta(editando, metas.size, cerrar = { dialogo = null }, borrar = { vm.borrarMeta(it) }) { nombre, meta, aporte, orden ->
             vm.guardarMeta(editando?.id, nombre, meta, aporte, orden)
         }
@@ -203,15 +209,15 @@ private fun DialogoMeta(
 }
 
 @Composable
-private fun DialogoMonto(titulo: String, sugerido: Long, cerrar: () -> Unit, guardar: (Long) -> Unit) {
-    var texto by remember { mutableStateOf((sugerido / 100).toString()) }
+private fun DialogoMonto(titulo: String, sugerido: Long, cerrar: () -> Unit, permiteCero: Boolean = false, guardar: (Long) -> Unit) {
+    var texto by remember { mutableStateOf(centavosEnPesos(sugerido)) }
     val monto = aCentavos(texto)
     DialogoApp(
         onDismissRequest = cerrar,
         title = { Text(titulo) },
         text = { CampoMonto(texto, { texto = it }) },
         confirmButton = {
-            Button(enabled = monto != null && monto > 0, onClick = { guardar(monto!!); cerrar() }) { Text("Guardar") }
+            Button(enabled = monto != null && (monto > 0 || permiteCero), onClick = { guardar(monto!!); cerrar() }) { Text("Guardar") }
         },
         dismissButton = { TextButton(onClick = cerrar) { Text("Cancelar") } },
     )

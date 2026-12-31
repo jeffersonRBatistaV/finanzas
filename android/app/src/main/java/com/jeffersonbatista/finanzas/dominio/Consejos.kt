@@ -36,7 +36,7 @@ object Consejos {
         return (0 until A_LA_VEZ).map { todos[(inicio + it) % todos.size] }
     }
 
-    private fun gastos(f: Foto) = f.transacciones.filter { Calculos.cuenta(it) && it.tipo == "gasto" }
+    private fun gastos(f: Foto) = f.transacciones.filter { Calculos.cuenta(it) && Calculos.esGasto(it) }
 
     /** Las últimas quincenas cerradas con algún gasto, de la más nueva a la más vieja. */
     private fun cerradas(f: Foto, hoy: LocalDate, n: Int = 3): List<Quincena> {

@@ -48,7 +48,10 @@ object AlertasInicio {
         val deuda = r.tarjeta.balanceEstimado ?: 0L
         if (limite != null && deuda > 0L && (tarjetas.isEmpty() || tarjetas.any { !it.hecho })) {
             val faltan = ChronoUnit.DAYS.between(hoy, limite)
-            if (faltan in -10L..3L) {
+            // Con el balance al día siempre hay deuda: vencido es no haber pagado nada desde el corte
+            val desde = limite.minusDays(Calculos.DIAS_CORTE_A_LIMITE)
+            val pago = f.transacciones.any { !it.borrado && it.tipo == "pago_tarjeta" && !LocalDate.parse(it.fecha).isBefore(desde) }
+            if (faltan in (if (pago) 0L else -10L)..3L) {
                 val titulo = when {
                     faltan < 0L -> "El pago de la tarjeta está vencido"
                     faltan == 0L -> "La tarjeta vence hoy"
@@ -58,7 +61,7 @@ object AlertasInicio {
                 l += AlertaInicio("tarjeta-$limite-$hoy", titulo, "Balance estimado: ${pesos(deuda, compacto = true)}.", 0, "plan")
             }
         }
-        val gastos = f.transacciones.filter { Calculos.cuenta(it) && it.tipo == "gasto" }
+        val gastos = f.transacciones.filter { Calculos.cuenta(it) && Calculos.esGasto(it) }
         val recientes = gastos.filter { ChronoUnit.DAYS.between(LocalDate.parse(it.fecha), hoy) in 0L..DIAS_RECIENTE }
         l += dobles(gastos, recientes, tasa)
         l += raros(gastos, recientes, tasa)

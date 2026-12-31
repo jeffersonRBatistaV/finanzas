@@ -112,7 +112,7 @@ data class Foto(
             .filter { q.contiene(LocalDate.parse(it.fecha)) && filtro(it) }
             .groupBy { LocalDate.parse(it.fecha) }
             .mapValues { (_, l) -> l.sumOf { Calculos.enPesosDop(it, tasa) } }
-        val gastos = suma { Calculos.cuenta(it) && it.tipo == "gasto" && it.id !in ligados }
+        val gastos = suma { Calculos.cuenta(it) && Calculos.esGasto(it) && it.id !in ligados }
         val entradas = suma { !it.borrado && (it.tipo == "ingreso" || (it.tipo == "reembolso" && Calculos.cuenta(it))) }
         val ingreso = if (q.diaCobro == 15) presupuesto.ingreso15 else presupuesto.ingreso30
         return Limite.calcular(q, hoy, ingreso, comp.sumOf { it.monto }, entradas, gastos)

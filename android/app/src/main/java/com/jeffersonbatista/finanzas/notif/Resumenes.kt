@@ -51,7 +51,7 @@ object Resumenes {
     fun textoSemana(hoy: LocalDate, txs: List<Transaccion>, cats: Map<String, String>, p: Presupuesto, limite: EstadoLimite? = null): Pair<String, String> {
         val desde = hoy.minusDays(6)
         val semana = txs.filter {
-            Calculos.cuenta(it) && it.tipo == "gasto" && !LocalDate.parse(it.fecha).isBefore(desde) && !LocalDate.parse(it.fecha).isAfter(hoy)
+            Calculos.cuenta(it) && Calculos.esGasto(it) && !LocalDate.parse(it.fecha).isBefore(desde) && !LocalDate.parse(it.fecha).isAfter(hoy)
         }
         val total = semana.sumOf { Calculos.enPesosDop(it, p.tasaUsdDop) }
         val mayor = semana.flatMap { Calculos.porCategoria(it, p.tasaUsdDop) }

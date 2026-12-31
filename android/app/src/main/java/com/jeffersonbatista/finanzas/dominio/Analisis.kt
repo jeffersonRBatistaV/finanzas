@@ -98,7 +98,7 @@ object Analisis {
     }
 
     fun topComercios(txs: List<Transaccion>, q: Quincena, tasa: Double, n: Int = 5): List<Comercio> =
-        txs.filter { Calculos.cuenta(it) && it.tipo == "gasto" && q.contiene(LocalDate.parse(it.fecha)) && it.comercio.isNotBlank() }
+        txs.filter { Calculos.cuenta(it) && Calculos.esGasto(it) && q.contiene(LocalDate.parse(it.fecha)) && it.comercio.isNotBlank() }
             .groupBy { claveComercio(it.comercio) }
             .map { (_, l) -> Comercio(l.first().comercio, l.sumOf { Calculos.enPesosDop(it, tasa) }, l.size) }
             .sortedByDescending { it.total }
@@ -111,7 +111,7 @@ object Analisis {
      * parecido (±15 %) en al menos 2 meses distintos, separados entre 20 y 40 días.
      */
     fun recurrentes(txs: List<Transaccion>, tasa: Double, hoy: LocalDate): List<Recurrente> =
-        txs.filter { Calculos.cuenta(it) && it.tipo == "gasto" && it.comercio.isNotBlank() }
+        txs.filter { Calculos.cuenta(it) && Calculos.esGasto(it) && it.comercio.isNotBlank() }
             .groupBy { claveComercio(it.comercio) }
             .mapNotNull { (_, l) ->
                 val orden = l.sortedBy { it.fecha }
