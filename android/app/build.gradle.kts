@@ -52,6 +52,10 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        // Esta regla se cae con las librerías nuevas (falla de lint, no del código). La app no usa LiveData.
+        disable += "NullSafeMutableLiveData"
+    }
 }
 
 ksp {
