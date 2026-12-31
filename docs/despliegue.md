@@ -95,3 +95,9 @@ sudo systemctl list-timers finanzas-lector.timer
 ```
 
 Después de cualquier cambio en nginx, confirma que los demás subdominios siguen respondiendo.
+
+## 6. Actualizaciones de la app
+
+GitHub Actions sube cada APK firmado a `PUT /app/apk` cuando se compila desde `main`, un tag `v*` o un lanzamiento manual (*Actions → Android → Run workflow*). Usa el secreto `ACTUALIZACION_TOKEN`; su hash va en `FINANZAS_SUBIDA_TOKEN_SHA256` del `.env` del VPS. El APK queda en `data/apk/`.
+
+La app consulta `GET /app/version` cada 6 horas (y en *Ajustes → Buscar actualización*), avisa con una notificación, baja el APK, comprueba su SHA-256 y abre el instalador de Android, que pide un toque. El `versionCode` es el número de ejecución de Actions, así que siempre sube.

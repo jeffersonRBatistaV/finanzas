@@ -16,6 +16,8 @@ Todas las rutas, menos `/salud`, piden `Authorization: Bearer <token>`. Los mont
 | GET/POST | `/ahorro` | Aportes al fondo de emergencia |
 | GET | `/sync?desde=<ms>` | Cambios del servidor desde una marca de tiempo |
 | POST | `/sync` | Cambios del celular (`{"cambios": {"tabla": [filas]}}`) |
+| GET | `/ia` | Uso de la IA: llamadas del lector y mensajes del chat de hoy, tokens del mes |
+| POST | `/ia/chat` | Chat de la app: reenvía `{"mensajes", "herramientas", "nuevo"}` a la IA y devuelve `{"mensaje", "restantes"}`. Las herramientas las ejecuta el celular. Tope propio de mensajes al día (`FINANZAS_IA_CHAT_MENSAJES_DIA`, 50) |
 
 ## Niveles de tope
 

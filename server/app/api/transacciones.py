@@ -19,7 +19,7 @@ router = APIRouter(prefix="/transacciones", tags=["transacciones"])
 
 class NuevaTransaccion(BaseModel):
     id: str | None = Field(None, description="UUID creado en el celular (hace la alta idempotente)")
-    tipo: Literal["gasto", "reembolso", "pago_tarjeta"]
+    tipo: Literal["gasto", "reembolso", "pago_tarjeta", "ingreso"]
     monto_centavos: int = Field(gt=0)
     moneda: Literal["DOP", "USD"] = "DOP"
     fecha: date

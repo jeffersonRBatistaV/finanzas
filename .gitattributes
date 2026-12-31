@@ -3,3 +3,5 @@
 *.jar binary
 *.png binary
 *.jks binary
+*.drg binary
+*.webp binary

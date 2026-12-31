@@ -53,6 +53,31 @@ def test_aviso_de_corte(con):
     assert t.meses_restantes == 6
 
 
+def _mov(con, id_, tipo, monto, fecha, moneda="DOP"):
+    con.execute("INSERT INTO transacciones (id, tipo, monto_centavos, moneda, fecha, comercio, fuente, categoria_id, "
+                "actualizado) VALUES (?,?,?,?,?,'X','manual','otros',1)", (id_, tipo, monto, moneda, fecha))
+
+
+def test_balance_de_tarjeta_con_consumos_y_ajuste(con):
+    con.execute("INSERT INTO cortes_tarjeta (id, balance_centavos, fecha_limite, actualizado) "
+                "VALUES ('c', 2000000, '2026-12-25', 1)")
+    _mov(con, "a", "pago_tarjeta", 1500000, "2026-12-19")  # antes del aviso: ya descontado
+    _mov(con, "b", "consumo_credito", 1000000, "2026-12-20")
+    _mov(con, "p", "pago_tarjeta", 600000, "2026-12-31")
+    assert resumen(con, date(2026, 12, 31)).tarjeta.balance_estimado == 24000
+    con.execute("INSERT INTO config (id, valor, actualizado) VALUES ('balance_tarjeta', "
+                "'{\"monto_centavos\":3000050,\"fecha\":\"2026-12-31\",\"incluidos\":[\"p\"]}', 1)")
+    _mov(con, "d", "consumo_credito", 100, "2027-01-02", "USD")
+    t = resumen(con, date(2027, 1, 2)).tarjeta
+    assert (t.balance_estimado, t.ajustado) == (30062.5, "2026-12-31")
+
+
+def test_credito_cuenta_como_gasto_desde_la_fecha(con):
+    _mov(con, "v", "consumo_credito", 5000, "2026-12-27")
+    _mov(con, "n", "consumo_credito", 7000, "2026-12-28")
+    assert resumen(con, date(2026, 12, 28)).gastado_quincena == 70
+
+
 def test_mismo_correo_dos_veces(con):
     c = correo("g6", "notificaciones@popularenlinea.com", "Notificación de Consumo",
                "popular_aprobada.html")

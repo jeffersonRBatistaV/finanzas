@@ -34,8 +34,8 @@ Servidor (Python + FastAPI + SQLite)  ──HTTPS + token──▶  App Android 
 
 ## Seguridad
 
-Este repositorio es público. Ninguna credencial, token, base de datos ni archivo `.env` se sube aquí: los secretos viven en variables de entorno del servidor y en GitHub Secrets. Si encuentras algo que no debería estar, abre un issue.
+Ninguna credencial, token, base de datos ni archivo `.env` se sube aquí, aunque el repositorio sea privado: los secretos viven en variables de entorno del servidor y en GitHub Secrets.
 
-## Licencia
+## Uso
 
-[MIT](LICENSE)
+Proyecto personal, de uso exclusivo de su autor. Todos los derechos reservados.

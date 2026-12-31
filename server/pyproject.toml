@@ -3,7 +3,6 @@ name = "finanzas-server"
 version = "0.1.0"
 description = "Servidor de la app de finanzas: API, lector de Gmail y parsers"
 requires-python = ">=3.11"
-license = { text = "MIT" }
 dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.30",

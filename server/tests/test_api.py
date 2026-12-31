@@ -1,5 +1,6 @@
 import uuid
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -63,11 +64,11 @@ def test_alta_idempotente(cliente):
 
 
 def test_cambiar_categoria_aprende_regla(cliente):
-    t = gasto(cliente, 30000, "Farmacia Carol")
+    t = gasto(cliente, 30000, "Lavanderia Rosa")
     assert t["categoria_id"] == "otros"
     r = cliente.patch(f"/transacciones/{t['id']}", json={"categoria_id": "compras"})
     assert r.json()["categoria_manual"] is True
-    t2 = gasto(cliente, 45000, "FARMACIA CAROL PIANTINI", fecha="2026-12-20")
+    t2 = gasto(cliente, 45000, "LAVANDERIA ROSA PIANTINI", fecha="2026-12-20")
     assert t2["categoria_id"] == "compras"
 
 
@@ -150,3 +151,73 @@ class TestSync:
         }}).json()
         assert r["resultados"]["aportes_ahorro"][0]["ok"]
         assert "error" in r["resultados"]["inventada"][0]
+
+
+def test_banco_despues_de_notificacion_usd_queda_como_original(cliente):
+    notif = cliente.post("/transacciones", json={
+        "tipo": "gasto", "monto_centavos": 530, "moneda": "USD", "fecha": "2026-12-07",
+        "comercio": "Hangzhou DeepSeek", "fuente": "paypal_notif",
+    }).json()
+    cliente.patch(f"/transacciones/{notif['id']}", json={"categoria_id": "digitales",
+                                                         "aprender": False})
+    from datetime import date
+
+    from app.api.deps import _conexiones
+    from app.dominio.registro import Alta, registrar
+
+    con = next(iter(_conexiones.values()))
+    banco = registrar(con, Alta(tipo="gasto", monto_centavos=34319, moneda="DOP",
+                                fecha=date(2026, 12, 7), comercio="PAYPAL DEEPSEERWEA",
+                                fuente="popular", id_externo="gmail:y"))
+    assert banco.duplicado_de is None
+    filas = cliente.get("/transacciones").json()
+    assert [f["id"] for f in filas] == [banco.id]
+    assert filas[0]["categoria_id"] == "digitales"
+    todas = cliente.get("/transacciones", params={"incluir_duplicados": True}).json()
+    assert next(f for f in todas if f["id"] == notif["id"])["duplicado_de"] == banco.id
+
+
+SUBIDA = "token-de-subida"
+
+
+@pytest.fixture
+def cliente_apk(tmp_path):
+    from app.api import deps
+    from app.auth import hash_token
+    from app.config import Settings, get_settings
+    from tests.conftest import TOKEN
+
+    settings = Settings(
+        db_path=str(tmp_path / "p.db"), api_token_sha256=hash_token(TOKEN),
+        subida_token_sha256=hash_token(SUBIDA), apk_dir=str(tmp_path / "apk"),
+    )
+    app.dependency_overrides[get_settings] = lambda: settings
+    with TestClient(app, headers={"Authorization": f"Bearer {TOKEN}"}) as c:
+        yield c
+    app.dependency_overrides.clear()
+    deps.cerrar_conexiones()
+
+
+def subir(c, cuerpo, token=SUBIDA, code="7"):
+    return c.put("/app/apk", content=cuerpo, headers={
+        "Authorization": f"Bearer {token}", "X-Version-Code": code, "X-Version-Name": "0.1.7",
+    })
+
+
+def test_actualizacion_flujo(cliente_apk):
+    import hashlib
+
+    assert cliente_apk.get("/app/version").status_code == 404
+    apk = b"PK\x03\x04" + b"x" * 5000
+    # El token de la app no sirve para subir, y el de subida no sirve para leer
+    assert subir(cliente_apk, apk, token="token-de-prueba").status_code == 401
+    assert cliente_apk.get("/app/version", headers={"Authorization": f"Bearer {SUBIDA}"}).status_code == 401
+    assert subir(cliente_apk, b"no es apk").status_code == 400
+    r = subir(cliente_apk, apk)
+    assert r.status_code == 200, r.text
+    v = cliente_apk.get("/app/version").json()
+    assert v == {"version_code": 7, "version_name": "0.1.7",
+                 "sha256": hashlib.sha256(apk).hexdigest(), "tamano": len(apk)}
+    b = cliente_apk.get("/app/apk")
+    assert b.content == apk
+    assert b.headers["content-type"] == "application/vnd.android.package-archive"

@@ -14,7 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-TABLAS_SYNC = ("categorias", "reglas", "transacciones", "cortes_tarjeta", "aportes_ahorro", "config")
+TABLAS_SYNC = ("categorias", "reglas", "transacciones", "cortes_tarjeta", "aportes_ahorro", "config", "metas")
 
 
 def ahora_ms() -> int:
@@ -94,6 +94,75 @@ MIGRACIONES: list[str] = [
     """,
 ]
 
+
+def _ddl_transacciones_v2() -> str:
+    v1 = MIGRACIONES[0]
+    inicio = v1.index("CREATE TABLE transacciones (")
+    fin = v1.index(");", inicio) + 2
+    ddl = v1[inicio:fin].replace("CREATE TABLE transacciones (", "CREATE TABLE transacciones_v2 (")
+    return ddl.replace(
+        "CHECK (tipo IN ('gasto','reembolso','pago_tarjeta','consumo_credito'))",
+        "CHECK (tipo IN ('gasto','reembolso','pago_tarjeta','consumo_credito','ingreso'))",
+    )
+
+
+# v2: tipo 'ingreso' (dinero que entra fuera del salario: depósitos, transferencias recibidas)
+MIGRACIONES.append(
+    _ddl_transacciones_v2()
+    + """
+    INSERT INTO transacciones_v2 SELECT * FROM transacciones;
+    DROP TABLE transacciones;
+    ALTER TABLE transacciones_v2 RENAME TO transacciones;
+    CREATE INDEX ix_transacciones_fecha ON transacciones(fecha);
+    CREATE INDEX ix_transacciones_actualizado ON transacciones(actualizado);
+    """
+)
+
+# v3: registro de uso de la IA y comercios ya consultados (cada uno se pregunta una sola vez)
+MIGRACIONES.append(
+    """
+    CREATE TABLE uso_ia (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        creado INTEGER NOT NULL,
+        uso TEXT NOT NULL,
+        tokens_entrada INTEGER NOT NULL DEFAULT 0,
+        tokens_salida INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE ia_comercios (
+        clave TEXT PRIMARY KEY,
+        categoria_id TEXT NOT NULL,
+        creado INTEGER NOT NULL
+    );
+    """
+)
+
+# v4: varias metas de ahorro. La existente pasa a ser la meta 'emergencia'.
+MIGRACIONES.append(
+    """
+    CREATE TABLE metas (
+        id TEXT PRIMARY KEY,
+        nombre TEXT NOT NULL,
+        meta_centavos INTEGER NOT NULL,
+        aporte_mensual_centavos INTEGER NOT NULL DEFAULT 0,
+        orden INTEGER NOT NULL DEFAULT 0,
+        actualizado INTEGER NOT NULL,
+        borrado INTEGER NOT NULL DEFAULT 0
+    );
+    ALTER TABLE aportes_ahorro ADD COLUMN meta_id TEXT NOT NULL DEFAULT 'emergencia';
+    INSERT INTO metas (id, nombre, meta_centavos, aporte_mensual_centavos, orden, actualizado)
+    VALUES (
+        'emergencia', 'Fondo de emergencia',
+        COALESCE((SELECT CAST(ROUND(CAST(valor AS REAL) * 100) AS INTEGER) FROM config WHERE id = 'meta_ahorro'), 2000000),
+        COALESCE((SELECT CAST(ROUND(CAST(valor AS REAL) * 100) AS INTEGER) FROM config WHERE id = 'aporte_ahorro_mensual'), 275000),
+        0, CAST(strftime('%s', 'now') AS INTEGER) * 1000
+    );
+    """
+)
+
+# v5: gasto dividido en varias categorías. JSON [{"categoria_id": "...", "monto_centavos": N}];
+# lo que no se reparte queda en la categoría principal.
+MIGRACIONES.append("ALTER TABLE transacciones ADD COLUMN partes TEXT NOT NULL DEFAULT '';")
+
 # Categorías y reglas iniciales (sección 5 del plan). Topes en pesos por quincena.
 CATEGORIAS_INICIALES: list[tuple[str, str, int | None, list[str]]] = [
     ("combustible", "Combustible", 4750,
@@ -110,8 +179,30 @@ CATEGORIAS_INICIALES: list[tuple[str, str, int | None, list[str]]] = [
     ("otros", "Otros", 1000, []),
 ]
 
+# Comercios frecuentes en RD que se añaden aunque la base ya exista (sin pisar reglas tuyas).
+REGLAS_EXTRA: dict[str, list[str]] = {
+    "combustible": ["PETRO", "GULF", "TOTALENERGIES", "V ENERGY"],
+    "comida": [
+        "RESTAURANTE", "CAFETERIA", "COMEDOR", "EMPANADA", "POLLO", "PICA POLLO", "HELADO", "HELADERIA",
+        "DOMINO", "WENDY", "TACO BELL", "POPEYES", "STARBUCKS", "PAPA JOHN", "SBARRO", "SUSHI", "GRILL",
+        "VENDI", "SNACK", "BURGER KING", "CHEF PEPPER", "JUAN VALDEZ", "DUNKIN", "PANADERIA",
+        "REPOSTERIA", "FRITURA", "CHIMI", "TUREY", "RAPPI", "HUGO",
+    ],
+    "transporte": ["INDRIVE", "DIDI", "PEAJE", "PASO RAPIDO", "PARQUEO", "PARKING", "METRO", "TELEFERICO"],
+    "compras": [
+        "PRICESMART", "LA SIRENA", "SUPERMERCADOS", "COLMADO", "FARMACIA", "FARMACIAS", "CCN", "IKEA",
+        "AMAZON", "TEMU", "SHEIN", "ALIEXPRESS", "FERRETERIA", "MERCA", "CARREFOUR",
+    ],
+    "digitales": [
+        "OPENAI", "CHATGPT", "APPLE COM", "ICLOUD", "MICROSOFT", "GITHUB", "YOUTUBE", "DISNEY", "HBO",
+        "PRIME VIDEO", "CLAUDE", "CANVA", "ADOBE", "DROPBOX", "STEAM", "PLAYSTATION", "XBOX", "NOTION",
+        "CURSOR", "CLARO", "ALTICE",
+    ],
+    "vehiculo": ["SERVICENTRO", "LUBRI", "LUBRICENTRO", "GOMERA", "CAR WASH", "AUTOLAVADO", "AUTOZONE"],
+}
+
 CONFIG_INICIAL: dict[str, str] = {
-    # Ingresos y apartados reales se ponen en el servidor con PUT /config (el repo es público).
+    # Ingresos y apartados reales se ponen en el servidor con PUT /config (cifras personales fuera del repo).
     "ingreso_quincena_15": "0",          # lo que entra el día 15 (pesos)
     "ingreso_quincena_30": "0",          # lo que entra el día 30
     "apartado_quincena_15": "0",         # p. ej. pago de la tarjeta + ahorro
@@ -120,6 +211,8 @@ CONFIG_INICIAL: dict[str, str] = {
     "meta_ahorro": "20000",
     "aporte_ahorro_mensual": "2750",
     "tasa_usd_dop": "62",                # para consumos en US$ sin monto en pesos
+    "ahorro_automatico": "1",            # registra solo el aporte mensual al ahorro
+    "dia_aporte_ahorro": "15",           # día del mes en que se registra
 }
 
 
@@ -148,13 +241,40 @@ def transaccion(con: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
 
 def migrar(con: sqlite3.Connection) -> None:
     version = con.execute("PRAGMA user_version").fetchone()[0]
-    for i, sql in enumerate(MIGRACIONES[version:], start=version + 1):
-        with transaccion(con):
-            for sentencia in _sentencias(sql):
-                con.execute(sentencia)
-            con.execute(f"PRAGMA user_version = {i}")
+    # Reconstruir tablas exige desactivar las llaves foráneas (fuera de la transacción)
+    con.execute("PRAGMA foreign_keys = OFF")
+    try:
+        for i, sql in enumerate(MIGRACIONES[version:], start=version + 1):
+            with transaccion(con):
+                for sentencia in _sentencias(sql):
+                    con.execute(sentencia)
+                con.execute(f"PRAGMA user_version = {i}")
+    finally:
+        con.execute("PRAGMA foreign_keys = ON")
     if version == 0:
         sembrar(con)
+    completar_semilla(con)
+
+
+def completar_semilla(con: sqlite3.Connection) -> None:
+    """Añade reglas y claves de configuración nuevas. Idempotente y respeta lo que borraste:
+    un patrón que ya existe (aunque esté borrado) no se vuelve a crear."""
+    existentes = {f[0] for f in con.execute("SELECT patron FROM reglas").fetchall()}
+    claves = {f[0] for f in con.execute("SELECT id FROM config").fetchall()}
+    categorias = {f[0] for f in con.execute("SELECT id FROM categorias").fetchall()}
+    faltan = [(p, c) for c, ps in REGLAS_EXTRA.items() if c in categorias for p in ps if p not in existentes]
+    faltan_cfg = [(k, v) for k, v in CONFIG_INICIAL.items() if k not in claves]
+    if not faltan and not faltan_cfg:
+        return
+    t = ahora_ms()
+    with transaccion(con):
+        for patron, cid in faltan:
+            con.execute(
+                "INSERT INTO reglas (id, patron, categoria_id, actualizado) VALUES (?,?,?,?)",
+                (nuevo_id(), patron, cid, t),
+            )
+        for clave, valor in faltan_cfg:
+            con.execute("INSERT OR IGNORE INTO config (id, valor, actualizado) VALUES (?,?,?)", (clave, valor, t))
 
 
 def _sentencias(sql: str) -> list[str]:

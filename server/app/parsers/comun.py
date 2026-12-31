@@ -28,6 +28,7 @@ class Movimiento:
     estatus: str
     tarjeta: str = ""          # p. ej. 'VISA DEBITO CLASICA 0000'
     es_credito: bool = False
+    es_ingreso: bool = False   # dinero que entra (depósito, transferencia recibida)
     alias: str = ""            # descriptor alterno del comercio
     monto_dop_centavos: int | None = None  # equivalente en pesos, si el correo lo trae
     id_externo: str = ""
