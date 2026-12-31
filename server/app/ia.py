@@ -81,13 +81,17 @@ def _post(con: sqlite3.Connection, s: Settings, uso: str, cuerpo: dict) -> dict:
 def _chat(con: sqlite3.Connection, s: Settings, uso: str, sistema: str, usuario: str, max_tokens: int) -> dict:
     if llamadas_hoy(con) >= s.ia_max_llamadas_dia:
         raise ErrorIA("Tope diario de llamadas a la IA alcanzado")
-    datos = _post(con, s, uso, {
+    cuerpo = {
         "model": s.ia_modelo,
         "temperature": 0,
         "max_tokens": max_tokens,
         "response_format": {"type": "json_object"},
         "messages": [{"role": "system", "content": sistema}, {"role": "user", "content": usuario}],
-    })
+    }
+    if "openrouter.ai" in s.ia_url:
+        # Razonar gasta max_tokens y corta el JSON. Es un parámetro propio de OpenRouter.
+        cuerpo["reasoning"] = {"enabled": False}
+    datos = _post(con, s, uso, cuerpo)
     try:
         return json.loads(datos["choices"][0]["message"]["content"])
     except (KeyError, IndexError, ValueError) as e:
