@@ -152,7 +152,12 @@ tocar_texto "Comercio" && sleep 1 && adb shell input text SHELL
 sleep 1
 # Sin cerrar el teclado: "Guardar" tiene que quedar a la vista
 captura 12-anotar-lleno
-tocar_texto "Guardar"
+adb shell dumpsys window > "$OUT/ventanas-teclado.txt" || true
+tocar_texto "Guardar" || {
+  echo "El teclado tapa Guardar"
+  grep -E "sim=|type=ime|mCurrentFocus" "$OUT/ventanas-teclado.txt" | sort -u | cut -c1-220 | head -30
+  exit 1
+}
 sleep 3
 abrir
 captura 13-modal-alertas
@@ -465,6 +470,17 @@ if ver_texto "Guardar cambios"; then fallo "El aporte viejo sigue esperando para
 bajar_hasta "Aporte a Fondo"
 captura 64e-aporte-nuevo
 ver_texto "8,000" || fallo "No se ve el aporte nuevo"
+
+# El balance de la tarjeta se escribe según el banco (cifra inventada)
+ir plan 65-plan-tarjeta
+bajar_hasta "Ajustar balance"
+tocar_texto "Ajustar balance" && sleep 1
+tocar_campo 1 && vaciar && adb shell input text 12345.67 && sleep 1
+captura 65b-ajustar-balance
+tocar_texto 'text="Guardar"' || fallo "No se ve Guardar al ajustar el balance"
+sleep 2
+captura 65c-balance-ajustado
+ver_texto "12,345.67" || fallo "No quedó el balance de la tarjeta"
 
 # Con la letra grande del teléfono
 adb shell settings put system font_scale 1.3

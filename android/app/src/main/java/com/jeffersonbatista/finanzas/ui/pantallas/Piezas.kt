@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -205,7 +204,7 @@ fun HojaApp(
         val subida = remember { Animatable(1f) }
         LaunchedEffect(Unit) { subida.animateTo(0f, tween(260, easing = FastOutSlowInEasing)) }
         Box(
-            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { salir() } }.statusBarsPadding().imePadding(),
+            Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { salir() } }.statusBarsPadding().librarTeclado(),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Surface(

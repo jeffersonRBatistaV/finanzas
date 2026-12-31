@@ -1,5 +1,12 @@
 package com.jeffersonbatista.finanzas.ui.pantallas
 
+import androidx.compose.runtime.DisposableEffect
+import android.view.ViewTreeObserver
+import android.view.WindowManager
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -105,9 +112,34 @@ private fun Modifier.librar(informadas: WindowInsets): Modifier {
     }.windowInsetsPadding(informadas.union(WindowInsets(0, 0, 0, solape)))
 }
 
+/**
+ * El teclado, medido en la raíz de la ventana. En Android 15 la ventana de un modal no siempre le
+ * informa a Compose que salió el teclado, y los botones quedaban detrás.
+ */
+@Composable
+private fun teclado(): WindowInsets {
+    val vista = LocalView.current
+    var alto by remember { mutableIntStateOf(0) }
+    DisposableEffect(vista) {
+        @Suppress("DEPRECATION")
+        (vista.parent as? DialogWindowProvider)?.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val alDibujar = ViewTreeObserver.OnPreDrawListener {
+            alto = ViewCompat.getRootWindowInsets(vista)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            true
+        }
+        vista.viewTreeObserver.addOnPreDrawListener(alDibujar)
+        onDispose { vista.viewTreeObserver.removeOnPreDrawListener(alDibujar) }
+    }
+    return WindowInsets.ime.union(WindowInsets(0, 0, 0, alto))
+}
+
+/** Solo el teclado, dentro de un modal. */
+@Composable
+fun Modifier.librarTeclado(): Modifier = windowInsetsPadding(teclado())
+
 /** Libra las barras del teléfono y el teclado. */
 @Composable
-fun Modifier.librarBarras(): Modifier = librar(WindowInsets.safeDrawing)
+fun Modifier.librarBarras(): Modifier = librar(WindowInsets.safeDrawing.union(teclado()))
 
 /** Solo los botones de abajo; el fondo sigue hasta el borde. */
 @Composable
